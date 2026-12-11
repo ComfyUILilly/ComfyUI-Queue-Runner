@@ -124,3 +124,16 @@ filename_prefix: video/ComfyUI-20261211_234512
 - 다음 반복에서는 원본 워크플로 파일을 다시 읽고 새로운 타임스탬프를 생성합니다.
 - 원본 JSON/YAML 파일은 수정하지 않습니다.
 - `filename_prefix`가 없는 워크플로는 변경하지 않고 안내 메시지만 출력합니다.
+
+
+## 자동 랜덤 seed
+
+각 작업을 ComfyUI API로 보내기 직전에 모든 노드의 `inputs`에서 이름이 `seed` 또는 `*_seed`인 숫자 입력을 찾아 새 64비트 난수로 변경합니다.
+
+- `seed`, `noise_seed`, `variation_seed` 등 숫자형 seed 입력이 대상입니다.
+- 한 실행 안에서도 각 seed 입력은 서로 독립적으로 생성합니다.
+- 연결된 seed 입력(노드 링크)은 변경하지 않습니다. 연결된 seed는 앞단의 seed 생성 노드에서 만들어야 합니다.
+- 생성된 seed 값은 콘솔에 노드 ID와 입력 이름과 함께 출력하여 재현할 수 있습니다.
+- 원본 JSON/YAML 파일은 변경하지 않습니다. 다음 반복은 원본 파일을 다시 읽고 새 난수를 생성합니다.
+
+ComfyUI 기본 KSampler의 seed와 KSampler Advanced의 noise_seed는 0부터 64비트 최대값까지의 정수를 받습니다.

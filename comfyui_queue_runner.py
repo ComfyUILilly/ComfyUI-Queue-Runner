@@ -7,6 +7,7 @@ import argparse
 import json
 from datetime import datetime
 import os
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -239,6 +240,42 @@ def load_workflow(workflow_path: Path) -> dict[str, Any]:
     print(f"읽은 워크플로: {workflow_path}")
     return payload
 
+def randomize_seed_inputs(payload: dict[str, Any]) -> list[tuple[str, int]]:
+    """Replace numeric seed inputs in every API node with fresh 64-bit values."""
+    graph = payload.get("prompt", payload)
+    if not isinstance(graph, dict):
+        return []
+
+    changed: list[tuple[str, int]] = []
+    for node_id, node in graph.items():
+        if not isinstance(node, dict):
+            continue
+
+        inputs = node.get("inputs")
+        if not isinstance(inputs, dict):
+            continue
+
+        for input_name, old_value in list(inputs.items()):
+            normalized_name = str(input_name).lower()
+            if normalized_name != "seed" and not normalized_name.endswith("_seed"):
+                continue
+
+            is_integer = isinstance(old_value, int) and not isinstance(old_value, bool)
+            is_integer_text = (
+                isinstance(old_value, str)
+                and old_value.strip().lstrip("+-").isdigit()
+            )
+            if not (is_integer or is_integer_text):
+                # Connected inputs are represented by link arrays and are left alone.
+                continue
+
+            new_seed = secrets.randbits(64)
+            inputs[input_name] = new_seed
+            changed.append((f"{node_id}.{input_name}", new_seed))
+
+    return changed
+
+
 def append_filename_prefix_timestamp(payload: dict[str, Any], timestamp: str) -> int:
     """Append one timestamp suffix to every string filename_prefix in the workflow."""
     updated_count = 0
@@ -311,6 +348,18 @@ def main() -> int:
 
             # Reload on every cycle so edits made while waiting are included.
             payload = load_workflow(args.workflow_path)
+
+            # Replace every numeric seed input before submitting this run.
+            randomized_seeds = randomize_seed_inputs(payload)
+            if randomized_seeds:
+                print(f"랜덤 seed 적용: {len(randomized_seeds)}개")
+                for seed_target, seed_value in randomized_seeds:
+                    print(f"  {seed_target} = {seed_value}")
+            else:
+                print(
+                    "주의: 변경 가능한 seed 입력을 찾지 못했습니다. "
+                    "seed가 연결형 입력이거나 워크플로에 seed 항목이 없을 수 있습니다."
+                )
 
             # Use one local-time timestamp for every filename_prefix in this submission.
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
