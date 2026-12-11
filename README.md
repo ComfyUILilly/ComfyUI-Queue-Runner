@@ -44,11 +44,15 @@ ComfyUI의 일반 캔버스용 JSON이 아니라 **API Format JSON**을 사용�
 
 ## Python 경로
 
-`run.bat`은 프로젝트 폴더 기준으로 아래 경로를 사용합니다.
+`run.bat`은 BAT 파일의 위치를 기준으로 아래 경로를 사용합니다.
 
 ```text
 ..\ComfyUI_windows_portable2\python_embeded\python.exe
 ```
+
+프로젝트 폴더와 `ComfyUI_windows_portable2` 폴더는 같은 상위 폴더 아래에 있어야 합니다. BAT는 실행 전에 작업 디렉터리를 프로젝트 폴더로 변경하므로, 명령 프롬프트에서 상대 경로로 전달한 워크플로 파일도 프로젝트 폴더 기준으로 해석됩니다.
+
+`run.bat`은 Windows 명령 프롬프트의 코드페이지 및 한글 파일 인코딩 문제를 피하기 위해 ASCII 문자만 사용합니다. `chcp`로 코드페이지를 변경하지 않습니다.
 
 추가 Python 패키지는 필요하지 않습니다. Python 표준 라이브러리만 사용합니다.
 
