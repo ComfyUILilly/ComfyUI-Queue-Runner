@@ -52,10 +52,12 @@ seed:
 
 prompts:
   positive_files:
-    - Prompts/positive/01_body_motion.txt
-    - Prompts/positive/02_object_motion.txt
-    - Prompts/positive/03_facial_expression.txt
-    - Prompts/positive/04_camera.txt
-    - Prompts/positive/05_loop.txt
-    - Prompts/positive/06_additional.txt
+    - positive_prompt.txt
+    # - Prompts/positive/master.txt
+    # - Prompts/positive/01_body_motion.txt
+    # - Prompts/positive/02_object_motion.txt
+    # - Prompts/positive/03_facial_expression.txt
+    # - Prompts/positive/04_camera.txt
+    # - Prompts/positive/05_loop.txt
+    # - Prompts/positive/06_additional.txt
   negative_file: Prompts/negative_prompt.txt
