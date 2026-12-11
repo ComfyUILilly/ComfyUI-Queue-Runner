@@ -1,18 +1,10 @@
 ComfyUI Queue Runner - Changelog
 
 2026-12-11
-- Changed the default behavior to continuously submit the workflow whenever the ComfyUI queue becomes empty.
-- Reload the workflow JSON or YAML before every submission so edits are picked up on the next cycle.
-- Added --once to retain one-shot execution when needed.
-- Ctrl+C now stops the runner gracefully without canceling work already submitted to ComfyUI.
-- Updated run.bat to report Ctrl+C as a user stop rather than an error or successful completion.
-
-- Added .yml and .yaml workflow support using PyYAML safe_load.
-- Default workflow discovery now checks workflow.json, workflow.yml, then workflow.yaml.
-- Workflow files are reloaded on every continuous submission cycle regardless of format.
-
-- Automatically append a local-time -yyyyMMdd_HHmmss suffix to every workflow inputs.filename_prefix before API submission.
-- Use one shared timestamp per submission; leave source workflow files unchanged.
-
-- Randomize numeric seed, noise_seed, and other *_seed workflow inputs before each API submission.
-- Print the generated seed values per node for reproducibility; leave linked seed inputs unchanged.
+- Added settings.yaml for frequently changed workflow parameters.
+- Added external positive/negative prompt text files with ordered positive prompt sections.
+- Apply settings and prompt files after the queue drains on every submission cycle.
+- Added configurable node ID mapping for the supplied WAN 2.2 workflow.
+- Synchronize both KSamplerAdvanced steps and split boundaries from one split_step setting.
+- Added configurable random seed and filename timestamp toggles.
+- Preserve existing API workflow file and keep all runtime edits in memory.

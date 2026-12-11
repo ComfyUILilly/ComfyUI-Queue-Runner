@@ -1,0 +1,61 @@
+# User-editable settings for the supplied WAN 2.2 I2V workflow.
+# Node IDs can be changed here if the workflow is updated.
+
+node_ids:
+  input_image: '99'
+  resolution: '98'
+  wan_video: '67'
+  create_video: '60'
+  save_video: '61'
+  sampler_first: '57'
+  sampler_second: '58'
+  sampling_high: '54'
+  sampling_low: '55'
+  lora_high: '91'
+  lora_low: '92'
+  positive_prompt: '102'
+  negative_prompt: '7'
+
+input:
+  folder_path: 'D:\output up\good'
+  search_subfolders: true
+  n_images: 1
+  sort: false
+
+resolution:
+  megapixels: 0.2
+  resolution_steps: 32
+  upscale_method: nearest-exact
+
+video:
+  length: 81
+  fps: 10
+
+sampler:
+  steps: 4
+  split_step: 2
+  cfg: 1.0
+  sampler_name: euler
+  scheduler: simple
+  shift: 5
+
+lora:
+  high_strength: 1.0
+  low_strength: 1.0
+
+output:
+  filename_prefix: 'video/ComfyUI'
+  timestamp: true
+
+seed:
+  randomize: true
+
+prompts:
+  positive_files:
+    - Prompts/positive/01_body_motion.txt
+    - Prompts/positive/02_object_motion.txt
+    - Prompts/positive/03_facial_expression.txt
+    - Prompts/positive/04_camera.txt
+    - Prompts/positive/05_loop.txt
+    - Prompts/positive/06_additional.txt
+  negative_file: Prompts/negative_prompt.txt

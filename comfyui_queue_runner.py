@@ -47,6 +47,10 @@ def parse_args() -> argparse.Namespace:
         help="Workflow .json, .yml, or .yaml path. Defaults to the first available default workflow in the project root.",
     )
     parser.add_argument(
+        "--settings",
+        help="Settings YAML path. Defaults to settings.yaml in the project root.",
+    )
+    parser.add_argument(
         "--server",
         default=os.environ.get("COMFYUI_URL", DEFAULT_SERVER),
         help=f"ComfyUI server URL (default: {DEFAULT_SERVER}, or COMFYUI_URL).",
@@ -81,6 +85,11 @@ def parse_args() -> argparse.Namespace:
         Path(args.workflow_file).expanduser().resolve()
         if args.workflow_file
         else default_workflow_path(project_root)
+    )
+    args.settings_path = (
+        Path(args.settings).expanduser().resolve()
+        if args.settings
+        else project_root / "settings.yaml"
     )
     args.server = args.server.rstrip("/")
     if not args.server.startswith(("http://", "https://")):
@@ -240,6 +249,276 @@ def load_workflow(workflow_path: Path) -> dict[str, Any]:
     print(f"읽은 워크플로: {workflow_path}")
     return payload
 
+def load_settings(settings_path: Path) -> dict[str, Any]:
+    """Load the user-editable settings YAML file."""
+    if not settings_path.is_file():
+        raise ComfyUIError(
+            f"설정 파일을 찾을 수 없습니다: {settings_path}\n"
+            "프로젝트 루트에 settings.yaml을 만들거나 --settings로 지정하세요."
+        )
+
+    try:
+        import yaml
+    except ImportError as exc:
+        raise ComfyUIError(
+            "settings.yaml을 읽으려면 PyYAML이 필요합니다.\n"
+            r"..\ComfyUI_windows_portable2\python_embeded\python.exe -m pip install pyyaml"
+        ) from exc
+
+    try:
+        with settings_path.open("r", encoding="utf-8-sig") as file:
+            data = yaml.safe_load(file)
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = (
+            f"줄 {mark.line + 1}, 열 {mark.column + 1}"
+            if mark is not None else "위치 확인 불가"
+        )
+        detail = getattr(exc, "problem", None) or str(exc)
+        raise ComfyUIError(
+            f"설정 YAML 문법 오류: {settings_path}\n{where}: {detail}"
+        ) from exc
+    except OSError as exc:
+        raise ComfyUIError(f"설정 파일을 읽을 수 없습니다: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise ComfyUIError("settings.yaml의 최상위 값은 YAML 객체여야 합니다.")
+
+    print(f"읽은 설정: {settings_path}")
+    return data
+
+
+def _section(settings: dict[str, Any], name: str) -> dict[str, Any]:
+    value = settings.get(name, {})
+    if not isinstance(value, dict):
+        raise ComfyUIError(f"settings.yaml의 '{name}' 항목은 객체여야 합니다.")
+    return value
+
+
+def _positive_number(value: Any, label: str, *, integer: bool = False) -> int | float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ComfyUIError(f"설정 '{label}'은 숫자여야 합니다.")
+    if integer and not isinstance(value, int):
+        raise ComfyUIError(f"설정 '{label}'은 정수여야 합니다.")
+    if value <= 0:
+        raise ComfyUIError(f"설정 '{label}'은 0보다 커야 합니다.")
+    return value
+
+
+def _set_node_input(
+    graph: dict[str, Any],
+    node_ids: dict[str, Any],
+    node_key: str,
+    input_name: str,
+    value: Any,
+    label: str,
+) -> None:
+    node_id = str(node_ids.get(node_key, ""))
+    node = graph.get(node_id)
+    if not isinstance(node, dict):
+        raise ComfyUIError(
+            f"워크플로에서 설정 대상 노드를 찾지 못했습니다: {label} (노드 ID {node_id!r})\n"
+            "settings.yaml의 node_ids 값을 현재 워크플로에 맞게 확인하세요."
+        )
+    inputs = node.get("inputs")
+    if not isinstance(inputs, dict):
+        raise ComfyUIError(f"워크플로 노드 {node_id}에 inputs 객체가 없습니다: {label}")
+    if input_name not in inputs:
+        raise ComfyUIError(
+            f"워크플로 노드 {node_id}에 '{input_name}' 입력이 없습니다: {label}"
+        )
+    inputs[input_name] = value
+
+
+def _read_prompt_file(project_root: Path, configured_path: Any, label: str) -> str:
+    if not isinstance(configured_path, str) or not configured_path.strip():
+        raise ComfyUIError(f"설정 '{label}'은 비어 있지 않은 파일 경로여야 합니다.")
+    path = Path(configured_path).expanduser()
+    if not path.is_absolute():
+        path = project_root / path
+    try:
+        text = path.read_text(encoding="utf-8-sig").strip()
+    except OSError as exc:
+        raise ComfyUIError(f"{label} 파일을 읽을 수 없습니다: {path}\n{exc}") from exc
+    if not text:
+        raise ComfyUIError(f"{label} 파일이 비어 있습니다: {path}")
+    print(f"읽은 프롬프트: {path}")
+    return text
+
+
+def apply_settings(
+    payload: dict[str, Any],
+    settings: dict[str, Any],
+    project_root: Path,
+) -> tuple[bool, bool]:
+    """Apply user settings and external prompt files to the in-memory API workflow."""
+    graph = payload.get("prompt", payload)
+    if not isinstance(graph, dict):
+        raise ComfyUIError("API 워크플로의 prompt 데이터가 객체가 아닙니다.")
+
+    node_ids = settings.get("node_ids", {})
+    if not isinstance(node_ids, dict):
+        raise ComfyUIError("settings.yaml의 'node_ids' 항목은 객체여야 합니다.")
+
+    input_cfg = _section(settings, "input")
+    resolution_cfg = _section(settings, "resolution")
+    video_cfg = _section(settings, "video")
+    sampler_cfg = _section(settings, "sampler")
+    lora_cfg = _section(settings, "lora")
+    output_cfg = _section(settings, "output")
+    seed_cfg = _section(settings, "seed")
+    prompts_cfg = _section(settings, "prompts")
+
+    # Random source-image selection (node 99 in the supplied workflow).
+    input_map = {
+        "folder_path": ("folder_path", str),
+        "search_subfolders": ("search_subfolders", bool),
+        "n_images": ("n_images", int),
+        "sort": ("sort", bool),
+    }
+    for config_key, (node_input, expected_type) in input_map.items():
+        if config_key not in input_cfg:
+            continue
+        value = input_cfg[config_key]
+        if expected_type is bool:
+            valid = isinstance(value, bool)
+        elif expected_type is int:
+            valid = isinstance(value, int) and not isinstance(value, bool)
+        else:
+            valid = isinstance(value, expected_type)
+        if not valid:
+            raise ComfyUIError(f"설정 'input.{config_key}'의 자료형이 올바르지 않습니다.")
+        if config_key == "n_images" and value <= 0:
+            raise ComfyUIError("설정 'input.n_images'는 0보다 커야 합니다.")
+        _set_node_input(graph, node_ids, "input_image", node_input, value, f"input.{config_key}")
+
+    # Source-image resolution.
+    resolution_map = {
+        "megapixels": ("megapixels", "number"),
+        "resolution_steps": ("resolution_steps", "integer"),
+        "upscale_method": ("upscale_method", "string"),
+    }
+    for config_key, (node_input, value_type) in resolution_map.items():
+        if config_key not in resolution_cfg:
+            continue
+        value = resolution_cfg[config_key]
+        if value_type == "number":
+            value = _positive_number(value, f"resolution.{config_key}")
+        elif value_type == "integer":
+            value = _positive_number(value, f"resolution.{config_key}", integer=True)
+        elif not isinstance(value, str) or not value:
+            raise ComfyUIError(f"설정 'resolution.{config_key}'은 문자열이어야 합니다.")
+        _set_node_input(graph, node_ids, "resolution", node_input, value, f"resolution.{config_key}")
+
+    # WAN video length and output FPS.
+    if "length" in video_cfg:
+        value = _positive_number(video_cfg["length"], "video.length", integer=True)
+        _set_node_input(graph, node_ids, "wan_video", "length", value, "video.length")
+    if "fps" in video_cfg:
+        value = _positive_number(video_cfg["fps"], "video.fps")
+        _set_node_input(graph, node_ids, "create_video", "fps", value, "video.fps")
+
+    # Two-stage KSampler: both nodes share steps/settings and meet at split_step.
+    steps = sampler_cfg.get("steps")
+    split_step = sampler_cfg.get("split_step")
+    if steps is not None:
+        steps = _positive_number(steps, "sampler.steps", integer=True)
+        for node_key in ("sampler_first", "sampler_second"):
+            _set_node_input(graph, node_ids, node_key, "steps", steps, "sampler.steps")
+    if split_step is not None:
+        split_step = split_step
+        if isinstance(split_step, bool) or not isinstance(split_step, int):
+            raise ComfyUIError("설정 'sampler.split_step'은 정수여야 합니다.")
+        if split_step < 0:
+            raise ComfyUIError("설정 'sampler.split_step'은 0 이상이어야 합니다.")
+        if steps is None:
+            raise ComfyUIError(
+                "sampler.split_step을 변경하려면 sampler.steps도 settings.yaml에 지정해야 합니다."
+            )
+        if split_step >= steps:
+            raise ComfyUIError("sampler.split_step은 sampler.steps보다 작아야 합니다.")
+        _set_node_input(
+            graph, node_ids, "sampler_first", "end_at_step",
+            split_step, "sampler.split_step (첫 번째 단계 끝)"
+        )
+        _set_node_input(
+            graph, node_ids, "sampler_second", "start_at_step",
+            split_step, "sampler.split_step (두 번째 단계 시작)"
+        )
+
+    for config_key, expected in (("cfg", "number"), ("sampler_name", "string"), ("scheduler", "string")):
+        if config_key not in sampler_cfg:
+            continue
+        value = sampler_cfg[config_key]
+        if expected == "number":
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ComfyUIError(f"설정 'sampler.{config_key}'은 숫자여야 합니다.")
+        elif not isinstance(value, str) or not value:
+            raise ComfyUIError(f"설정 'sampler.{config_key}'은 문자열이어야 합니다.")
+        for node_key in ("sampler_first", "sampler_second"):
+            _set_node_input(graph, node_ids, node_key, config_key, value, f"sampler.{config_key}")
+
+    if "shift" in sampler_cfg:
+        value = _positive_number(sampler_cfg["shift"], "sampler.shift")
+        for node_key in ("sampling_high", "sampling_low"):
+            _set_node_input(graph, node_ids, node_key, "shift", value, "sampler.shift")
+
+    # High/Low model-only LoRA strengths.
+    for config_key, node_key in (("high_strength", "lora_high"), ("low_strength", "lora_low")):
+        if config_key in lora_cfg:
+            value = lora_cfg[config_key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ComfyUIError(f"설정 'lora.{config_key}'은 숫자여야 합니다.")
+            _set_node_input(graph, node_ids, node_key, "strength_model", value, f"lora.{config_key}")
+
+    # Output prefix; the timestamp is appended later if enabled.
+    if "filename_prefix" in output_cfg:
+        prefix = output_cfg["filename_prefix"]
+        if not isinstance(prefix, str) or not prefix.strip():
+            raise ComfyUIError("설정 'output.filename_prefix'는 비어 있지 않은 문자열이어야 합니다.")
+        _set_node_input(graph, node_ids, "save_video", "filename_prefix", prefix, "output.filename_prefix")
+
+    timestamp_enabled = output_cfg.get("timestamp", True)
+    if not isinstance(timestamp_enabled, bool):
+        raise ComfyUIError("설정 'output.timestamp'은 true 또는 false여야 합니다.")
+
+    randomize_seeds = seed_cfg.get("randomize", True)
+    if not isinstance(randomize_seeds, bool):
+        raise ComfyUIError("설정 'seed.randomize'는 true 또는 false여야 합니다.")
+
+    # External prompt text files replace the long inline prompt fields.
+    if "positive_files" in prompts_cfg:
+        positive_files = prompts_cfg["positive_files"]
+        if not isinstance(positive_files, list) or not positive_files:
+            raise ComfyUIError("설정 'prompts.positive_files'는 파일 경로 목록이어야 합니다.")
+        positive_parts = [
+            _read_prompt_file(project_root, item, f"prompts.positive_files[{index}]")
+            for index, item in enumerate(positive_files)
+        ]
+        positive_text = "\n\n".join(positive_parts)
+        positive_node = str(node_ids.get("positive_prompt", ""))
+        _set_node_input(
+            graph, node_ids, "positive_prompt", "wildcard_text",
+            positive_text, "prompts.positive_files -> positive wildcard_text"
+        )
+        _set_node_input(
+            graph, node_ids, "positive_prompt", "populated_text",
+            positive_text, "prompts.positive_files -> positive populated_text"
+        )
+        print(f"Positive Prompt: {len(positive_text)}자 -> 노드 {positive_node}")
+
+    if "negative_file" in prompts_cfg:
+        negative_text = _read_prompt_file(project_root, prompts_cfg["negative_file"], "prompts.negative_file")
+        negative_node = str(node_ids.get("negative_prompt", ""))
+        _set_node_input(
+            graph, node_ids, "negative_prompt", "text",
+            negative_text, "prompts.negative_file -> negative text"
+        )
+        print(f"Negative Prompt: {len(negative_text)}자 -> 노드 {negative_node}")
+
+    return randomize_seeds, timestamp_enabled
+
+
 def randomize_seed_inputs(payload: dict[str, Any]) -> list[tuple[str, int]]:
     """Replace numeric seed inputs in every API node with fresh 64-bit values."""
     graph = payload.get("prompt", payload)
@@ -346,31 +625,36 @@ def main() -> int:
             # to finish before preparing the next submission.
             wait_until_queue_is_empty(args.server, args.poll_interval)
 
-            # Reload on every cycle so edits made while waiting are included.
+            # Reload all editable inputs on every cycle.
             payload = load_workflow(args.workflow_path)
+            settings = load_settings(args.settings_path)
+            randomize_seeds, timestamp_enabled = apply_settings(
+                payload, settings, Path(__file__).resolve().parent
+            )
 
-            # Replace every numeric seed input before submitting this run.
-            randomized_seeds = randomize_seed_inputs(payload)
-            if randomized_seeds:
-                print(f"랜덤 seed 적용: {len(randomized_seeds)}개")
-                for seed_target, seed_value in randomized_seeds:
-                    print(f"  {seed_target} = {seed_value}")
+            if randomize_seeds:
+                randomized_seeds = randomize_seed_inputs(payload)
+                if randomized_seeds:
+                    print(f"랜덤 seed 적용: {len(randomized_seeds)}개")
+                    for seed_target, seed_value in randomized_seeds:
+                        print(f"  {seed_target} = {seed_value}")
+                else:
+                    print("주의: 변경 가능한 숫자형 seed 입력을 찾지 못했습니다.")
             else:
-                print(
-                    "주의: 변경 가능한 seed 입력을 찾지 못했습니다. "
-                    "seed가 연결형 입력이거나 워크플로에 seed 항목이 없을 수 있습니다."
-                )
+                print("랜덤 seed: 설정에서 비활성화됨")
 
-            # Use one local-time timestamp for every filename_prefix in this submission.
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            changed_prefixes = append_filename_prefix_timestamp(payload, timestamp)
-            if changed_prefixes:
-                print(
-                    f"filename_prefix suffix: -{timestamp} "
-                    f"({changed_prefixes} field(s) updated)"
-                )
+            if timestamp_enabled:
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                changed_prefixes = append_filename_prefix_timestamp(payload, timestamp)
+                if changed_prefixes:
+                    print(
+                        f"filename_prefix suffix: -{timestamp} "
+                        f"({changed_prefixes} field(s) updated)"
+                    )
+                else:
+                    print("주의: workflow에서 filename_prefix 항목을 찾지 못했습니다.")
             else:
-                print("주의: workflow에서 filename_prefix 항목을 찾지 못했습니다.")
+                print("파일명 타임스탬프: 설정에서 비활성화됨")
 
             submit_workflow(args.server, payload, cycle)
 

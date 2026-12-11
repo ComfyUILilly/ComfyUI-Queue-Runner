@@ -1,0 +1,3 @@
+**Camera – STRICTLY LOCKED**
+
+Fixed camera, locked-off shot, static background, completely still environment, no camera movement, no pan, no tilt, no zoom. Maintain exact framing and composition. Tripod shot, 100% static camera. Only the subject moves. Preserve original background and perspective.
