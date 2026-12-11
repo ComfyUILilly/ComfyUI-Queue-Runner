@@ -100,3 +100,27 @@ run.bat --poll-interval 1.0
 YAML 파일은 PyYAML의 안전 로더(`yaml.safe_load`)로 읽습니다. 지원 확장자는 `.yml`과 `.yaml`이며, 지정한 파일은 반복 제출 시 매번 다시 읽습니다. 프로젝트 루트에서 기본 파일을 자동으로 찾는 순서는 `workflow.json`, `workflow.yml`, `workflow.yaml`입니다.
 
 YAML 내용도 ComfyUI **Save (API Format)** 데이터와 동일한 API 워크플로 구조여야 합니다. 일반 캔버스용 노드/링크 데이터를 YAML로 바꾼 것만으로는 API 제출 형식이 되지 않습니다.
+
+
+## 자동 파일명 타임스탬프
+
+ComfyUI API에 워크플로를 제출하기 직전, 모든 노드의 `inputs.filename_prefix` 문자열 뒤에 현재 PC의 로컬 시간을 자동으로 추가합니다.
+
+형식은 `-yyyyMMdd_HHmmss`이며, 24시간제입니다.
+
+예를 들어 YAML의 접두사가 다음과 같으면:
+
+```yaml
+filename_prefix: video/ComfyUI
+```
+
+API로 전송되는 값은 다음과 같습니다.
+
+```yaml
+filename_prefix: video/ComfyUI-20261211_234512
+```
+
+- 동일한 제출 안의 모든 `filename_prefix`에는 같은 타임스탬프가 붙습니다.
+- 다음 반복에서는 원본 워크플로 파일을 다시 읽고 새로운 타임스탬프를 생성합니다.
+- 원본 JSON/YAML 파일은 수정하지 않습니다.
+- `filename_prefix`가 없는 워크플로는 변경하지 않고 안내 메시지만 출력합니다.

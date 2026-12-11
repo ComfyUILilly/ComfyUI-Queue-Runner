@@ -10,3 +10,6 @@ ComfyUI Queue Runner - Changelog
 - Added .yml and .yaml workflow support using PyYAML safe_load.
 - Default workflow discovery now checks workflow.json, workflow.yml, then workflow.yaml.
 - Workflow files are reloaded on every continuous submission cycle regardless of format.
+
+- Automatically append a local-time -yyyyMMdd_HHmmss suffix to every workflow inputs.filename_prefix before API submission.
+- Use one shared timestamp per submission; leave source workflow files unchanged.

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime
 import os
 import sys
 import time
@@ -238,6 +239,28 @@ def load_workflow(workflow_path: Path) -> dict[str, Any]:
     print(f"읽은 워크플로: {workflow_path}")
     return payload
 
+def append_filename_prefix_timestamp(payload: dict[str, Any], timestamp: str) -> int:
+    """Append one timestamp suffix to every string filename_prefix in the workflow."""
+    updated_count = 0
+
+    def visit(value: Any) -> None:
+        nonlocal updated_count
+
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key == "filename_prefix" and isinstance(child, str):
+                    value[key] = f"{child}-{timestamp}"
+                    updated_count += 1
+                else:
+                    visit(child)
+        elif isinstance(value, list):
+            for item in value:
+                visit(item)
+
+    visit(payload)
+    return updated_count
+
+
 def submit_workflow(server_url: str, payload: dict[str, Any], cycle: int) -> None:
     print(f"ComfyUI에 워크플로 제출 중... (반복 {cycle}회차)")
     result = api_request(server_url, "/prompt", method="POST", payload=payload)
@@ -288,6 +311,18 @@ def main() -> int:
 
             # Reload on every cycle so edits made while waiting are included.
             payload = load_workflow(args.workflow_path)
+
+            # Use one local-time timestamp for every filename_prefix in this submission.
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            changed_prefixes = append_filename_prefix_timestamp(payload, timestamp)
+            if changed_prefixes:
+                print(
+                    f"filename_prefix suffix: -{timestamp} "
+                    f"({changed_prefixes} field(s) updated)"
+                )
+            else:
+                print("주의: workflow에서 filename_prefix 항목을 찾지 못했습니다.")
+
             submit_workflow(args.server, payload, cycle)
 
             if args.once:
