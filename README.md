@@ -1,0 +1,74 @@
+# ComfyUI Queue Runner
+
+ComfyUI의 현재 작업 큐가 완전히 비워질 때까지 기다린 다음, 워크플로 JSON 파일을 읽어 ComfyUI API로 제출하는 간단한 실행기입니다.
+
+## 파일 구성
+
+- `comfyui_queue_runner.py` — 큐 확인 및 API 요청
+- `run.bat` — 지정된 임베디드 Python으로 실행
+- `workflow.json` — 기본 워크플로 파일명. 프로젝트 루트에 직접 넣어 사용합니다.
+
+## 실행 방법
+
+### 1. 기본 워크플로 실행
+
+프로젝트 루트에 `workflow.json`을 저장하고 `run.bat`을 실행합니다.
+
+### 2. 다른 워크플로 실행
+
+JSON 파일을 `run.bat` 위로 드래그 앤 드롭합니다. 또는 명령 프롬프트에서 다음처럼 실행할 수 있습니다.
+
+```bat
+run.bat "D:\Workflows\my workflow.json"
+```
+
+드래그 앤 드롭한 파일 경로가 기본 파일보다 우선합니다.
+
+## 워크플로 JSON 형식
+
+ComfyUI의 일반 캔버스용 JSON이 아니라 **API Format JSON**을 사용해야 합니다. ComfyUI에서 개발자 모드 옵션을 활성화한 뒤 `Save (API Format)`으로 저장한 파일을 사용하세요.
+
+스크립트는 다음 두 가지 입력 형태를 지원합니다.
+
+1. API Format 워크플로 객체: 내부 데이터를 `{"prompt": ...}`로 감싸서 `/prompt`에 전송합니다.
+2. 이미 `prompt` 항목으로 감싸진 API 요청 객체: 해당 JSON 객체를 그대로 전송합니다.
+
+## 동작 순서
+
+1. `http://127.0.0.1:8188/queue`에서 큐 상태를 조회합니다.
+2. `queue_running`과 `queue_pending`이 모두 비어 있을 때까지 기본 2초 간격으로 반복 확인합니다.
+3. 큐가 비워지면 그 시점에 워크플로 파일을 새로 읽습니다.
+4. 읽은 내용을 `POST /prompt`로 제출하고 `prompt_id`를 출력합니다.
+
+따라서 큐가 진행되는 동안 `workflow.json`을 수정하면, 큐가 끝난 뒤 다시 읽은 최신 내용이 제출됩니다. 이 프로그램은 제출까지만 수행하며, 제출한 이미지 생성이 끝날 때까지 추가로 기다리지는 않습니다.
+
+## Python 경로
+
+`run.bat`은 프로젝트 폴더 기준으로 아래 경로를 사용합니다.
+
+```text
+..\ComfyUI_windows_portable2\python_embeded\python.exe
+```
+
+추가 Python 패키지는 필요하지 않습니다. Python 표준 라이브러리만 사용합니다.
+
+## 서버 주소 변경
+
+기본 서버 주소는 `http://127.0.0.1:8188`입니다. 다른 주소를 쓰는 경우 명령 프롬프트에서 다음처럼 실행할 수 있습니다.
+
+```bat
+run.bat "D:\Workflows\workflow.json" --server http://127.0.0.1:8188
+```
+
+대기 확인 간격을 바꾸려면 `--poll-interval`을 초 단위로 지정합니다.
+
+```bat
+run.bat --poll-interval 1.0
+```
+
+또는 `COMFYUI_URL` 환경 변수를 설정할 수 있습니다.
+
+## 참고
+
+- 큐가 비었는지 확인한 직후 다른 프로그램이 작업을 추가할 수 있습니다. ComfyUI API에는 큐 확인과 제출을 하나의 원자적 작업으로 묶는 기능이 없으므로, 외부 프로그램과 동시에 제출하는 상황까지 완전히 직렬화하지는 못합니다.
+- ComfyUI 서버가 실행 중이어야 합니다.
