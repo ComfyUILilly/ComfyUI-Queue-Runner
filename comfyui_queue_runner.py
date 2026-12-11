@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wait for an empty ComfyUI queue, then submit the latest workflow JSON."""
+"""Continuously submit the latest ComfyUI workflow whenever the queue is empty."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Wait until the ComfyUI queue is empty, reload a workflow JSON file, "
-            "and submit it to the ComfyUI API."
+            "and submit it. Repeats continuously unless --once is specified."
         )
     )
     parser.add_argument(
@@ -45,6 +45,11 @@ def parse_args() -> argparse.Namespace:
         type=float,
         default=DEFAULT_POLL_INTERVAL,
         help=f"Queue polling interval in seconds (default: {DEFAULT_POLL_INTERVAL}).",
+    )
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Submit one workflow only, then exit. The default is continuous repetition.",
     )
     parser.add_argument(
         "--project-root",
@@ -144,7 +149,7 @@ def wait_until_queue_is_empty(server_url: str, poll_interval: float) -> None:
             previous_state = state
 
         if running == 0 and pending == 0:
-            print("큐가 비었습니다. 워크플로 파일을 새로 읽습니다.")
+            print("큐가 비었습니다.")
             return
 
         time.sleep(poll_interval)
@@ -189,8 +194,8 @@ def load_workflow(workflow_path: Path) -> dict[str, Any]:
     return payload
 
 
-def submit_workflow(server_url: str, payload: dict[str, Any]) -> None:
-    print("ComfyUI에 워크플로 제출 중...")
+def submit_workflow(server_url: str, payload: dict[str, Any], cycle: int) -> None:
+    print(f"ComfyUI에 워크플로 제출 중... (반복 {cycle}회차)")
     result = api_request(server_url, "/prompt", method="POST", payload=payload)
 
     if not isinstance(result, dict):
@@ -220,16 +225,38 @@ def submit_workflow(server_url: str, payload: dict[str, Any]) -> None:
 
 def main() -> int:
     args = parse_args()
+    cycle = 0
+
     try:
-        wait_until_queue_is_empty(args.server, args.poll_interval)
-        # Deliberately read the file only after the queue has drained so edits
-        # made while waiting are included in the submitted workflow.
-        payload = load_workflow(args.workflow_path)
-        submit_workflow(args.server, payload)
-        return 0
+        if args.once:
+            print("실행 모드: 1회 제출 후 종료")
+        else:
+            print("실행 모드: 반복 제출 (중지하려면 Ctrl+C)")
+
+        while True:
+            cycle += 1
+            if not args.once:
+                print(f"\n========== 반복 실행 {cycle}회차 ==========")
+
+            # Wait for both previously queued work and the previous submission
+            # to finish before preparing the next submission.
+            wait_until_queue_is_empty(args.server, args.poll_interval)
+
+            # Reload on every cycle so edits made while waiting are included.
+            payload = load_workflow(args.workflow_path)
+            submit_workflow(args.server, payload, cycle)
+
+            if args.once:
+                return 0
+
+            print(
+                "다음 작업이 끝나 큐가 비워지면 워크플로 파일을 다시 읽어 "
+                "자동으로 다음 작업을 제출합니다."
+            )
     except KeyboardInterrupt:
-        print("\n사용자가 대기를 취소했습니다.")
-        return 130
+        print("\n사용자가 반복 실행을 중지했습니다.")
+        print("이미 ComfyUI에 제출된 작업은 ComfyUI에서 계속 실행될 수 있습니다.")
+        return 0
     except ComfyUIError as exc:
         print(f"\n[오류] {exc}", file=sys.stderr)
         return 1
