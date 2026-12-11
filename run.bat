@@ -1,34 +1,58 @@
 @echo off
-setlocal
-chcp 65001 >nul
+setlocal DisableDelayedExpansion
 
-rem Python path is relative to this project folder.
-set "PYTHON=%~dp0..\ComfyUI_windows_portable2\python_embeded\python.exe"
-set "SCRIPT=%~dp0comfyui_queue_runner.py"
+rem Resolve paths from this BAT file, not from the current working directory.
+set "PROJECT_DIR=%~dp0"
+set "PYTHON=%PROJECT_DIR%..\ComfyUI_windows_portable2\python_embeded\python.exe"
+set "SCRIPT=%PROJECT_DIR%comfyui_queue_runner.py"
 
-if not exist "%PYTHON%" (
-    echo [오류] 지정한 Python을 찾을 수 없습니다.
-    echo 경로: "%PYTHON%"
-    echo.
-    echo ComfyUI-Queue-Runner 폴더와 ComfyUI_windows_portable2 폴더의 위치를 확인하세요.
-    pause
-    exit /b 1
-)
+if not exist "%PYTHON%" goto :python_not_found
+if not exist "%SCRIPT%" goto :script_not_found
 
-if not exist "%SCRIPT%" (
-    echo [오류] Python 스크립트를 찾을 수 없습니다: "%SCRIPT%"
-    pause
-    exit /b 1
-)
+rem Make relative workflow arguments resolve from the project root.
+pushd "%PROJECT_DIR%" >nul
+if errorlevel 1 goto :project_dir_error
 
 "%PYTHON%" "%SCRIPT%" %*
-set "EXIT_CODE=%ERRORLEVEL%"
+set "RUNNER_EXIT_CODE=%ERRORLEVEL%"
+popd
+
+if "%RUNNER_EXIT_CODE%"=="0" goto :success
 
 echo.
-if not "%EXIT_CODE%"=="0" (
-    echo 작업이 오류 코드 %EXIT_CODE% 로 종료되었습니다.
-) else (
-    echo 작업이 완료되었습니다.
-)
+echo [ERROR] Runner exited with code %RUNNER_EXIT_CODE%.
+set "FINAL_EXIT_CODE=%RUNNER_EXIT_CODE%"
+goto :pause_exit
+
+:success
+echo.
+echo Runner finished successfully.
+set "FINAL_EXIT_CODE=0"
+goto :pause_exit
+
+:python_not_found
+echo [ERROR] Python executable was not found:
+echo "%PYTHON%"
+echo.
+echo Expected layout:
+echo Parent folder
+echo   ComfyUI_windows_portable2\python_embeded\python.exe
+echo   ComfyUI-Queue-Runner\run.bat
+set "FINAL_EXIT_CODE=1"
+goto :pause_exit
+
+:script_not_found
+echo [ERROR] Python script was not found:
+echo "%SCRIPT%"
+set "FINAL_EXIT_CODE=1"
+goto :pause_exit
+
+:project_dir_error
+echo [ERROR] Could not enter project directory:
+echo "%PROJECT_DIR%"
+set "FINAL_EXIT_CODE=1"
+
+:pause_exit
+echo.
 pause
-exit /b %EXIT_CODE%
+exit /b %FINAL_EXIT_CODE%
