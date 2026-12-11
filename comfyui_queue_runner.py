@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 from datetime import datetime
+import math
 import os
 import secrets
 import sys
@@ -300,6 +301,8 @@ def _positive_number(value: Any, label: str, *, integer: bool = False) -> int | 
         raise ComfyUIError(f"설정 '{label}'은 숫자여야 합니다.")
     if integer and not isinstance(value, int):
         raise ComfyUIError(f"설정 '{label}'은 정수여야 합니다.")
+    if not math.isfinite(value):
+        raise ComfyUIError(f"설정 '{label}'은 유한한 숫자여야 합니다.")
     if value <= 0:
         raise ComfyUIError(f"설정 '{label}'은 0보다 커야 합니다.")
     return value
@@ -388,6 +391,8 @@ def apply_settings(
             valid = isinstance(value, expected_type)
         if not valid:
             raise ComfyUIError(f"설정 'input.{config_key}'의 자료형이 올바르지 않습니다.")
+        if config_key == "folder_path" and not value.strip():
+            raise ComfyUIError("설정 'input.folder_path'는 비어 있을 수 없습니다.")
         if config_key == "n_images" and value <= 0:
             raise ComfyUIError("설정 'input.n_images'는 0보다 커야 합니다.")
         _set_node_input(graph, node_ids, "input_image", node_input, value, f"input.{config_key}")
@@ -426,7 +431,6 @@ def apply_settings(
         for node_key in ("sampler_first", "sampler_second"):
             _set_node_input(graph, node_ids, node_key, "steps", steps, "sampler.steps")
     if split_step is not None:
-        split_step = split_step
         if isinstance(split_step, bool) or not isinstance(split_step, int):
             raise ComfyUIError("설정 'sampler.split_step'은 정수여야 합니다.")
         if split_step < 0:
@@ -451,15 +455,17 @@ def apply_settings(
             continue
         value = sampler_cfg[config_key]
         if expected == "number":
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ComfyUIError(f"설정 'sampler.{config_key}'은 숫자여야 합니다.")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ComfyUIError(f"설정 'sampler.{config_key}'은 유한한 숫자여야 합니다.")
         elif not isinstance(value, str) or not value:
             raise ComfyUIError(f"설정 'sampler.{config_key}'은 문자열이어야 합니다.")
         for node_key in ("sampler_first", "sampler_second"):
             _set_node_input(graph, node_ids, node_key, config_key, value, f"sampler.{config_key}")
 
     if "shift" in sampler_cfg:
-        value = _positive_number(sampler_cfg["shift"], "sampler.shift")
+        value = sampler_cfg["shift"]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            raise ComfyUIError("설정 'sampler.shift'은 0 이상의 유한한 숫자여야 합니다.")
         for node_key in ("sampling_high", "sampling_low"):
             _set_node_input(graph, node_ids, node_key, "shift", value, "sampler.shift")
 
@@ -467,8 +473,8 @@ def apply_settings(
     for config_key, node_key in (("high_strength", "lora_high"), ("low_strength", "lora_low")):
         if config_key in lora_cfg:
             value = lora_cfg[config_key]
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ComfyUIError(f"설정 'lora.{config_key}'은 숫자여야 합니다.")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ComfyUIError(f"설정 'lora.{config_key}'은 유한한 숫자여야 합니다.")
             _set_node_input(graph, node_ids, node_key, "strength_model", value, f"lora.{config_key}")
 
     # Output prefix; the timestamp is appended later if enabled.

@@ -8,3 +8,6 @@ ComfyUI Queue Runner - Changelog
 - Synchronize both KSamplerAdvanced steps and split boundaries from one split_step setting.
 - Added configurable random seed and filename timestamp toggles.
 - Preserve existing API workflow file and keep all runtime edits in memory.
+
+- Corrected README Markdown escaping and tightened settings validation.
+- Validate finite numeric values and allow a zero ModelSamplingSD3 shift.

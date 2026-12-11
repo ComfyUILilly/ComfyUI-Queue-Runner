@@ -4,7 +4,7 @@ ComfyUI 작업 큐가 완전히 비워질 때까지 기다린 다음, 워크플�
 
 ## 폴더 구성
 
-\`\`\`text
+```text
 ComfyUI-Queue-Runner/
 ├─ run.bat
 ├─ comfyui_queue_runner.py
@@ -19,88 +19,88 @@ ComfyUI-Queue-Runner/
    │  ├─ 05_loop.txt
    │  └─ 06_additional.txt
    └─ negative_prompt.txt
-\`\`\`
+```
 
-워크플로 파일은 저장소에 올릴 필요가 없습니다. 프로젝트 폴더에 기존 \`workflow.json\`, \`workflow.yml\` 또는 \`workflow.yaml\`을 두면 됩니다.
+워크플로 파일은 저장소에 올릴 필요가 없습니다. 프로젝트 폴더에 기존 `workflow.json`, `workflow.yml` 또는 `workflow.yaml`을 두면 됩니다.
 
 ## 실행
 
-\`run.bat\`을 실행하면 기본적으로 무한 반복합니다.
+`run.bat`을 실행하면 기본적으로 무한 반복합니다.
 
 1. ComfyUI 실행/대기 큐가 모두 비워질 때까지 기다립니다.
-2. 매회 워크플로 파일과 \`settings.yaml\`을 다시 읽습니다.
+2. 매회 워크플로 파일과 `settings.yaml`을 다시 읽습니다.
 3. 지정된 프롬프트 TXT 파일을 다시 읽고 설정을 워크플로에 적용합니다.
 4. seed 난수화와 파일명 타임스탬프를 적용한 뒤 ComfyUI에 제출합니다.
 5. 완료될 때까지 기다린 뒤 다음 회차를 시작합니다.
 
-중지는 \`Ctrl+C\`입니다. 한 번만 제출하려면 \`run.bat --once\`를 사용합니다.
+중지는 `Ctrl+C`입니다. 한 번만 제출하려면 `run.bat --once`를 사용합니다.
 
 다른 워크플로를 지정할 수도 있습니다.
 
-\`\`\`bat
-run.bat "D:\\Workflows\\my workflow.json"
-run.bat "D:\\Workflows\\my workflow.yaml" --once
-\`\`\`
+```bat
+run.bat "D:\Workflows\my workflow.json"
+run.bat "D:\Workflows\my workflow.yaml" --once
+```
 
-설정 파일을 다른 경로에서 사용하려면 \`--settings\`를 지정합니다.
+설정 파일을 다른 경로에서 사용하려면 `--settings`를 지정합니다.
 
-\`\`\`bat
-run.bat --settings "D:\\Profiles\\wan_settings.yaml"
-\`\`\`
+```bat
+run.bat --settings "D:\Profiles\wan_settings.yaml"
+```
 
 ## settings.yaml
 
-\`settings.yaml\`에는 사용자가 자주 조정할 값을 모아 둡니다.
+`settings.yaml`에는 사용자가 자주 조정할 값을 모아 둡니다.
 
 | 섹션 | 기능 | 현재 워크플로 노드 |
 |---|---|---|
-| \`input\` | 입력 이미지 폴더, 하위 폴더, 이미지 수, 정렬 | 99 |
-| \`resolution\` | 메가픽셀, 해상도 단계, 업스케일 방식 | 98 |
-| \`video\` | 프레임 수와 FPS | 67, 60 |
-| \`sampler\` | Steps, 분할 단계, CFG, Sampler, Scheduler, Shift | 57, 58, 54, 55 |
-| \`lora\` | High/Low LoRA 강도 | 91, 92 |
-| \`output\` | 저장 경로 접두사와 타임스탬프 사용 여부 | 61 |
-| \`seed\` | 매회 seed 무작위 변경 여부 | seed가 있는 모든 노드 |
-| \`prompts\` | Positive/Negative TXT 파일 경로 | 102, 7 |
+| `input` | 입력 이미지 폴더, 하위 폴더, 이미지 수, 정렬 | 99 |
+| `resolution` | 메가픽셀, 해상도 단계, 업스케일 방식 | 98 |
+| `video` | 프레임 수와 FPS | 67, 60 |
+| `sampler` | Steps, 분할 단계, CFG, Sampler, Scheduler, Shift | 57, 58, 54, 55 |
+| `lora` | High/Low LoRA 강도 | 91, 92 |
+| `output` | 저장 경로 접두사와 타임스탬프 사용 여부 | 61 |
+| `seed` | 매회 seed 무작위 변경 여부 | seed가 있는 모든 노드 |
+| `prompts` | Positive/Negative TXT 파일 경로 | 102, 7 |
 
 ### 두 단계 KSampler
 
 현재 워크플로는 KSamplerAdvanced 두 개를 연결한 2단계 구성입니다.
 
-- \`sampler.steps\`: 두 노드의 총 Steps를 동일하게 설정합니다.
-- \`sampler.split_step\`: 첫 번째 노드의 \`end_at_step\`과 두 번째 노드의 \`start_at_step\`을 동시에 설정합니다.
+- `sampler.steps`: 두 노드의 총 Steps를 동일하게 설정합니다.
+- `sampler.split_step`: 첫 번째 노드의 `end_at_step`과 두 번째 노드의 `start_at_step`을 동시에 설정합니다.
 
-\`split_step\`은 0 이상이며 총 Steps보다 작아야 합니다. 예를 들어 Steps가 4이고 split_step이 2이면 첫 번째 단계는 0~2, 두 번째 단계는 2~4에 해당합니다.
+`split_step`은 0 이상이며 총 Steps보다 작아야 합니다. 예를 들어 Steps가 4이고 split_step이 2이면 첫 번째 단계는 0~2, 두 번째 단계는 2~4에 해당합니다.
 
 ### 노드 ID 변경
 
-다른 버전의 워크플로에서 노드 ID가 달라졌다면 \`node_ids\` 섹션을 수정하세요. 나머지 설정은 노드 ID를 직접 수정할 필요가 없습니다.
+다른 버전의 워크플로에서 노드 ID가 달라졌다면 `node_ids` 섹션을 수정하세요. 나머지 설정은 노드 ID를 직접 수정할 필요가 없습니다.
 
 ## 프롬프트 편집
 
 긴 프롬프트를 YAML 안에서 편집하지 않아도 됩니다.
 
-- \`Prompts/positive/*.txt\`: Positive Prompt의 각 부분
-- \`Prompts/negative_prompt.txt\`: Negative Prompt 전체
+- `Prompts/positive/*.txt`: Positive Prompt의 각 부분
+- `Prompts/negative_prompt.txt`: Negative Prompt 전체
 
-Positive TXT 파일은 \`settings.yaml\`의 \`prompts.positive_files\` 순서대로 읽어 빈 줄을 사이에 두고 합칩니다. 파일을 추가/삭제하거나 순서를 바꾸려면 이 목록을 편집하세요.
+Positive TXT 파일은 `settings.yaml`의 `prompts.positive_files` 순서대로 읽어 빈 줄을 사이에 두고 합칩니다. 파일을 추가/삭제하거나 순서를 바꾸려면 이 목록을 편집하세요.
 
-현재 워크플로의 ImpactWildcardProcessor(노드 102)는 \`mode: populate\`를 유지합니다. Runner는 외부 프롬프트를 \`wildcard_text\`와 \`populated_text\` 양쪽에 넣어, populate/fixed 모드 모두에서 입력 내용이 일관되게 적용되도록 합니다. Wildcard 확장 기능은 계속 노드에서 처리됩니다.
+현재 워크플로의 ImpactWildcardProcessor(노드 102)는 `mode: populate`를 유지합니다. Runner는 외부 프롬프트를 `wildcard_text`와 `populated_text` 양쪽에 넣어, populate/fixed 모드 모두에서 입력 내용이 일관되게 적용되도록 합니다. Wildcard 확장 기능은 계속 노드에서 처리됩니다.
 
 ## 매회 자동 적용 기능
 
-- **랜덤 Seed**: \`seed.randomize: true\`이면 모든 숫자형 \`seed\` 및 \`*_seed\` 입력을 새 64비트 난수로 변경합니다. 값은 콘솔에 출력합니다. 연결된 seed 입력은 변경하지 않습니다.
-- **파일명 타임스탬프**: \`output.timestamp: true\`이면 모든 \`filename_prefix\` 뒤에 \`-yyyyMMdd_HHmmss\`를 추가합니다.
+- **랜덤 Seed**: `seed.randomize: true`이면 모든 숫자형 `seed` 및 `*_seed` 입력을 새 64비트 난수로 변경합니다. 값은 콘솔에 출력합니다. 연결된 seed 입력은 변경하지 않습니다.
+- **파일명 타임스탬프**: `output.timestamp: true`이면 모든 `filename_prefix` 뒤에 `-yyyyMMdd_HHmmss`를 추가합니다.
 - 원본 워크플로, 설정 파일, 프롬프트 TXT는 수정하지 않습니다.
 - 설정과 TXT는 큐가 비워진 뒤 매회 다시 읽으므로, 작업이 실행되는 동안 저장한 변경 사항은 다음 제출에 반영됩니다.
 
 ## YAML 라이브러리
 
-\`settings.yaml\`과 YAML 워크플로에는 PyYAML이 필요합니다. JSON 워크플로를 쓰더라도 설정 파일은 YAML이므로 PyYAML이 필요합니다. ComfyUI에 포함된 임베디드 Python에 없으면 설치합니다.
+`settings.yaml`과 YAML 워크플로에는 PyYAML이 필요합니다. JSON 워크플로를 쓰더라도 설정 파일은 YAML이므로 PyYAML이 필요합니다. ComfyUI에 포함된 임베디드 Python에 없으면 설치합니다.
 
-\`\`\`bat
-..\\ComfyUI_windows_portable2\\python_embeded\\python.exe -m pip install pyyaml
-\`\`\`
+```bat
+..\ComfyUI_windows_portable2\python_embeded\python.exe -m pip install pyyaml
+```
 
 ## 주의
 
