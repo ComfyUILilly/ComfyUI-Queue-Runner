@@ -17,6 +17,7 @@ if errorlevel 1 goto :project_dir_error
 set "RUNNER_EXIT_CODE=%ERRORLEVEL%"
 popd
 
+if "%RUNNER_EXIT_CODE%"=="130" goto :stopped
 if "%RUNNER_EXIT_CODE%"=="0" goto :success
 
 echo.
@@ -24,9 +25,15 @@ echo [ERROR] Runner exited with code %RUNNER_EXIT_CODE%.
 set "FINAL_EXIT_CODE=%RUNNER_EXIT_CODE%"
 goto :pause_exit
 
+:stopped
+echo.
+echo Runner stopped by user.
+set "FINAL_EXIT_CODE=0"
+goto :pause_exit
+
 :success
 echo.
-echo Runner finished successfully.
+echo Runner completed.
 set "FINAL_EXIT_CODE=0"
 goto :pause_exit
 

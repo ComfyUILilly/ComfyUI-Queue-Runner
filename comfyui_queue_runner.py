@@ -256,7 +256,7 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\n사용자가 반복 실행을 중지했습니다.")
         print("이미 ComfyUI에 제출된 작업은 ComfyUI에서 계속 실행될 수 있습니다.")
-        return 0
+        return 130
     except ComfyUIError as exc:
         print(f"\n[오류] {exc}", file=sys.stderr)
         return 1

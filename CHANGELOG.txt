@@ -5,3 +5,4 @@ ComfyUI Queue Runner - Changelog
 - Reload the workflow JSON before every submission so edits are picked up on the next cycle.
 - Added --once to retain one-shot execution when needed.
 - Ctrl+C now stops the runner gracefully without canceling work already submitted to ComfyUI.
+- Updated run.bat to report Ctrl+C as a user stop rather than an error or successful completion.
