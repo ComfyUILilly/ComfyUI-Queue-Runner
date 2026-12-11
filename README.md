@@ -1,18 +1,18 @@
 # ComfyUI Queue Runner
 
-ComfyUI의 작업 큐가 완전히 비워질 때까지 기다렸다가 워크플로 JSON을 제출합니다. 기본 동작은 반복 실행이며, 각 반복마다 워크플로 파일을 다시 읽습니다.
+ComfyUI의 작업 큐가 완전히 비워질 때까지 기다렸다가 JSON 또는 YAML 워크플로 파일을 제출합니다. 기본 동작은 반복 실행이며, 각 반복마다 워크플로 파일을 다시 읽습니다.
 
 ## 파일 구성
 
 - `comfyui_queue_runner.py` — 큐 확인 및 API 요청
 - `run.bat` — 지정된 임베디드 Python으로 실행
-- `workflow.json` — 기본 워크플로 파일명. 프로젝트 루트에 직접 넣어 사용합니다.
+- `workflow.json`, `workflow.yml`, `workflow.yaml` — 프로젝트 루트에서 사용할 수 있는 기본 워크플로 파일명.
 
 ## 실행 방법
 
 ### 1. 기본 반복 실행
 
-프로젝트 루트에 `workflow.json`을 저장하고 `run.bat`을 실행합니다.
+프로젝트 루트에 `workflow.json`, `workflow.yml` 또는 `workflow.yaml` 중 하나를 저장하고 `run.bat`을 실행합니다. 기본 파일은 JSON, YML, YAML 순서로 검색합니다.
 
 기본 실행은 다음을 무한 반복합니다.
 
@@ -33,10 +33,10 @@ run.bat --once
 
 ### 3. 다른 워크플로 실행
 
-JSON 파일을 `run.bat` 위로 드래그 앤 드롭합니다. 반복 실행 중에도 지정한 파일을 매 회차 다시 읽습니다.
+JSON 또는 YAML 파일을 `run.bat` 위로 드래그 앤 드롭합니다. 반복 실행 중에도 지정한 파일을 매 회차 다시 읽습니다.
 
 ```bat
-run.bat "D:\Workflows\my workflow.json"
+run.bat "D:\Workflows\my workflow.yml"
 ```
 
 드래그 앤 드롭한 파일 경로가 기본 `workflow.json`보다 우선합니다. 1회 실행을 함께 지정하려면 다음과 같이 사용합니다.
@@ -45,9 +45,9 @@ run.bat "D:\Workflows\my workflow.json"
 run.bat "D:\Workflows\my workflow.json" --once
 ```
 
-## 워크플로 JSON 형식
+## 워크플로 JSON/YAML 형식
 
-ComfyUI의 일반 캔버스용 JSON이 아니라 **API Format JSON**을 사용해야 합니다. ComfyUI에서 개발자 모드 옵션을 활성화한 뒤 `Save (API Format)`으로 저장한 파일을 사용하세요.
+ComfyUI의 일반 캔버스용 워크플로가 아니라 **API Format 데이터**를 사용해야 합니다. JSON과 YAML 모두 같은 API 워크플로 구조를 사용합니다. ComfyUI에서 개발자 모드 옵션을 활성화한 뒤 `Save (API Format)`으로 저장한 파일을 사용하세요.
 
 스크립트는 다음 두 가지 입력 형태를 지원합니다.
 
@@ -66,7 +66,11 @@ ComfyUI의 일반 캔버스용 JSON이 아니라 **API Format JSON**을 사용�
 
 `run.bat`은 Windows 명령 프롬프트의 코드페이지 및 한글 파일 인코딩 문제를 피하기 위해 ASCII 문자만 사용합니다. `chcp`로 코드페이지를 변경하지 않습니다.
 
-추가 Python 패키지는 필요하지 않습니다. Python 표준 라이브러리만 사용합니다.
+JSON만 사용할 때에는 추가 Python 패키지가 필요하지 않습니다. YAML을 사용할 때에는 PyYAML이 필요하며, ComfyUI 공식 `requirements.txt`에 포함되어 있습니다. 설치되어 있지 않으면 다음 명령으로 설치하세요.
+
+```bat
+..\ComfyUI_windows_portable2\python_embeded\python.exe -m pip install pyyaml
+```
 
 ## 서버 주소 및 대기 간격 변경
 
@@ -89,3 +93,10 @@ run.bat --poll-interval 1.0
 - 큐가 비었는지 확인한 직후 다른 프로그램이 작업을 추가할 수 있습니다. ComfyUI API에는 큐 확인과 제출을 하나의 원자적 작업으로 묶는 기능이 없으므로, 외부 프로그램과 동시에 제출하는 상황까지 완전히 직렬화하지는 못합니다.
 - JSON 파일을 각 회차 제출 직전에 다시 읽습니다. 이전 작업이 실행되는 동안 파일을 편집하고 저장하면 다음 회차에 반영됩니다.
 - ComfyUI 서버가 실행 중이어야 합니다.
+
+
+## YAML 파일 참고
+
+YAML 파일은 PyYAML의 안전 로더(`yaml.safe_load`)로 읽습니다. 지원 확장자는 `.yml`과 `.yaml`이며, 지정한 파일은 반복 제출 시 매번 다시 읽습니다. 프로젝트 루트에서 기본 파일을 자동으로 찾는 순서는 `workflow.json`, `workflow.yml`, `workflow.yaml`입니다.
+
+YAML 내용도 ComfyUI **Save (API Format)** 데이터와 동일한 API 워크플로 구조여야 합니다. 일반 캔버스용 노드/링크 데이터를 YAML로 바꾼 것만으로는 API 제출 형식이 되지 않습니다.

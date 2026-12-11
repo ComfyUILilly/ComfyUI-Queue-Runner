@@ -6,3 +6,7 @@ ComfyUI Queue Runner - Changelog
 - Added --once to retain one-shot execution when needed.
 - Ctrl+C now stops the runner gracefully without canceling work already submitted to ComfyUI.
 - Updated run.bat to report Ctrl+C as a user stop rather than an error or successful completion.
+
+- Added .yml and .yaml workflow support using PyYAML safe_load.
+- Default workflow discovery now checks workflow.json, workflow.yml, then workflow.yaml.
+- Workflow files are reloaded on every continuous submission cycle regardless of format.

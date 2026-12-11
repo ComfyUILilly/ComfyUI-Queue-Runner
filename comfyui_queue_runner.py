@@ -22,6 +22,15 @@ class ComfyUIError(RuntimeError):
     """Raised when a ComfyUI API request or response fails."""
 
 
+def default_workflow_path(project_root: Path) -> Path:
+    """Find the default workflow, preferring JSON before YAML."""
+    for filename in ("workflow.json", "workflow.yml", "workflow.yaml"):
+        candidate = project_root / filename
+        if candidate.is_file():
+            return candidate
+    return project_root / "workflow.json"
+
+
 def parse_args() -> argparse.Namespace:
     project_root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(
@@ -33,7 +42,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "workflow_file",
         nargs="?",
-        help="Workflow JSON path. Defaults to workflow.json in the project root.",
+        help="Workflow .json, .yml, or .yaml path. Defaults to the first available default workflow in the project root.",
     )
     parser.add_argument(
         "--server",
@@ -60,7 +69,7 @@ def parse_args() -> argparse.Namespace:
 
     if args.project_root:
         print(f"Project root: {project_root}")
-        print(f"Default workflow: {project_root / 'workflow.json'}")
+        print(f"Default workflow: {default_workflow_path(project_root)}")
         raise SystemExit(0)
 
     if args.poll_interval <= 0:
@@ -69,7 +78,7 @@ def parse_args() -> argparse.Namespace:
     args.workflow_path = (
         Path(args.workflow_file).expanduser().resolve()
         if args.workflow_file
-        else project_root / "workflow.json"
+        else default_workflow_path(project_root)
     )
     args.server = args.server.rstrip("/")
     if not args.server.startswith(("http://", "https://")):
@@ -159,40 +168,75 @@ def load_workflow(workflow_path: Path) -> dict[str, Any]:
     if not workflow_path.is_file():
         raise ComfyUIError(
             f"워크플로 파일을 찾을 수 없습니다: {workflow_path}\n"
-            "프로젝트 루트에 workflow.json을 만들거나 JSON 파일을 run.bat에 드래그 앤 드롭하세요."
+            "프로젝트 루트에 workflow.json, workflow.yml 또는 workflow.yaml을 만들거나 "
+            "JSON/YAML 파일을 run.bat에 드래그 앤 드롭하세요."
         )
 
-    try:
-        with workflow_path.open("r", encoding="utf-8-sig") as file:
-            workflow_data = json.load(file)
-    except json.JSONDecodeError as exc:
+    extension = workflow_path.suffix.lower()
+    if extension not in {".json", ".yml", ".yaml"}:
         raise ComfyUIError(
-            f"워크플로 JSON 문법 오류: {workflow_path}\n"
-            f"줄 {exc.lineno}, 열 {exc.colno}: {exc.msg}"
-        ) from exc
-    except OSError as exc:
-        raise ComfyUIError(f"워크플로 파일을 읽을 수 없습니다: {exc}") from exc
+            f"지원하지 않는 워크플로 확장자입니다: {extension or '(확장자 없음)'}\n"
+            "지원 형식: .json, .yml, .yaml"
+        )
+
+    if extension == ".json":
+        try:
+            with workflow_path.open("r", encoding="utf-8-sig") as file:
+                workflow_data = json.load(file)
+        except json.JSONDecodeError as exc:
+            raise ComfyUIError(
+                f"워크플로 JSON 문법 오류: {workflow_path}\n"
+                f"줄 {exc.lineno}, 열 {exc.colno}: {exc.msg}"
+            ) from exc
+        except OSError as exc:
+            raise ComfyUIError(f"워크플로 파일을 읽을 수 없습니다: {exc}") from exc
+    else:
+        try:
+            import yaml
+        except ImportError as exc:
+            raise ComfyUIError(
+                "YAML 파일을 읽으려면 PyYAML이 필요합니다.\n"
+                "ComfyUI의 임베디드 Python에 설치하세요:\n"
+                r"..\ComfyUI_windows_portable2\python_embeded\python.exe -m pip install pyyaml"
+            ) from exc
+
+        try:
+            with workflow_path.open("r", encoding="utf-8-sig") as file:
+                workflow_data = yaml.safe_load(file)
+        except yaml.YAMLError as exc:
+            mark = getattr(exc, "problem_mark", None)
+            if mark is not None:
+                location = f"줄 {mark.line + 1}, 열 {mark.column + 1}"
+            else:
+                location = "위치 확인 불가"
+            detail = getattr(exc, "problem", None) or str(exc)
+            raise ComfyUIError(
+                f"워크플로 YAML 문법 오류: {workflow_path}\n{location}: {detail}"
+            ) from exc
+        except OSError as exc:
+            raise ComfyUIError(f"워크플로 파일을 읽을 수 없습니다: {exc}") from exc
 
     if not isinstance(workflow_data, dict) or not workflow_data:
-        raise ComfyUIError("워크플로 JSON 최상위 값은 비어 있지 않은 객체여야 합니다.")
+        raise ComfyUIError(
+            "워크플로 파일의 최상위 값은 비어 있지 않은 객체여야 합니다."
+        )
 
     # Accept either a raw API-format workflow or an already wrapped /prompt body.
     if "prompt" in workflow_data:
         prompt_data = workflow_data["prompt"]
         if not isinstance(prompt_data, dict) or not prompt_data:
-            raise ComfyUIError('요청 JSON의 "prompt" 항목은 비어 있지 않은 객체여야 합니다.')
+            raise ComfyUIError('요청 파일의 "prompt" 항목은 비어 있지 않은 객체여야 합니다.')
         payload = workflow_data
     else:
         if "nodes" in workflow_data and "links" in workflow_data:
             raise ComfyUIError(
-                "이 파일은 ComfyUI 캔버스용 워크플로 JSON으로 보입니다.\n"
-                "API 제출에는 'Save (API Format)'으로 저장한 JSON이 필요합니다."
+                "이 파일은 ComfyUI 캔버스용 워크플로 형식으로 보입니다.\n"
+                "API 제출에는 'Save (API Format)'으로 저장한 JSON/YAML 데이터가 필요합니다."
             )
         payload = {"prompt": workflow_data}
 
     print(f"읽은 워크플로: {workflow_path}")
     return payload
-
 
 def submit_workflow(server_url: str, payload: dict[str, Any], cycle: int) -> None:
     print(f"ComfyUI에 워크플로 제출 중... (반복 {cycle}회차)")
