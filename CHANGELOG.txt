@@ -2,7 +2,7 @@ ComfyUI Queue Runner - Changelog
 
 2026-12-11
 - Changed the default behavior to continuously submit the workflow whenever the ComfyUI queue becomes empty.
-- Reload the workflow JSON before every submission so edits are picked up on the next cycle.
+- Reload the workflow JSON or YAML before every submission so edits are picked up on the next cycle.
 - Added --once to retain one-shot execution when needed.
 - Ctrl+C now stops the runner gracefully without canceling work already submitted to ComfyUI.
 - Updated run.bat to report Ctrl+C as a user stop rather than an error or successful completion.
