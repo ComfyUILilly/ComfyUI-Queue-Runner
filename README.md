@@ -107,3 +107,8 @@ Positive TXT 파일은 `settings.yaml`의 `prompts.positive_files` 순서대로 
 - 이 설정 매핑은 제공된 WAN 2.2 워크플로의 노드 ID를 기준으로 만들어졌습니다.
 - 노드 ID나 입력 이름이 다르면 제출 전에 명확한 오류를 표시합니다.
 - ComfyUI 서버가 실행 중이어야 합니다.
+
+
+## API 요청 대기
+
+ComfyUI API 요청에는 별도의 HTTP 시간 제한을 적용하지 않습니다. ComfyUI가 긴 생성 작업 중이거나 응답이 늦어도 Runner가 20초 제한으로 요청을 중단하지 않고 응답을 기다립니다. 단, ComfyUI 서버가 응답하지 않으면 해당 API 요청도 계속 대기할 수 있습니다.

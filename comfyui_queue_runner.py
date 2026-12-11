@@ -18,7 +18,6 @@ from urllib.request import Request, urlopen
 
 DEFAULT_SERVER = "http://127.0.0.1:8188"
 DEFAULT_POLL_INTERVAL = 2.0
-HTTP_TIMEOUT_SECONDS = 20
 
 
 class ComfyUIError(RuntimeError):
@@ -117,7 +116,7 @@ def api_request(server_url: str, endpoint: str, method: str = "GET", payload: An
     request = Request(url, data=body, headers=headers, method=method)
 
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with urlopen(request) as response:
             response_body = response.read()
     except HTTPError as exc:
         error_body = exc.read()
@@ -135,8 +134,6 @@ def api_request(server_url: str, endpoint: str, method: str = "GET", payload: An
             f"ComfyUI 서버에 연결할 수 없습니다: {url}\n"
             f"서버가 실행 중인지, 주소와 포트가 맞는지 확인하세요.\n원인: {reason}"
         ) from exc
-    except TimeoutError as exc:
-        raise ComfyUIError(f"ComfyUI 요청 시간 초과: {url}") from exc
 
     if not response_body:
         return {}

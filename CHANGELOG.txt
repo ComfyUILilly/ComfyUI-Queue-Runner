@@ -11,3 +11,4 @@ ComfyUI Queue Runner - Changelog
 
 - Corrected README Markdown escaping and tightened settings validation.
 - Validate finite numeric values and allow a zero ModelSamplingSD3 shift.
+- Removed the HTTP request timeout so slow ComfyUI responses do not abort queue polling or submission.
