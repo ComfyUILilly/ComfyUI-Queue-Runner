@@ -644,6 +644,7 @@ def apply_settings(
 
     # Build the configured High/Low model-only LoRA chains on top of the
     # cleaned model connections.
+    first_lora_node_ids: dict[str, str] = {}
     for tier, unet_key in (("high", "unet_high"), ("low", "unet_low")):
         entries = lora_entries_by_tier[tier]
         if not entries:
@@ -709,6 +710,8 @@ def apply_settings(
 
             chain_ids.append(node_key)
             previous_id = node_key
+            if index == 0:
+                first_lora_node_ids[tier] = node_key
             print(
                 f"LoRA 적용: {tier.upper()} 노드 {node_key} / "
                 f"{name} / strength {strength}"
@@ -734,12 +737,24 @@ def apply_settings(
                     inputs[input_name] = [chain_tail, connection[1]]
 
     # Backward compatibility with the previous single-High/Low strength settings.
-    for config_key, node_key in (("high_strength", "lora_high"), ("low_strength", "lora_low")):
+    # When a modern list is also present, apply the legacy strength to its first node.
+    for config_key, node_key, tier in (
+        ("high_strength", "lora_high", "high"),
+        ("low_strength", "lora_low", "low"),
+    ):
         if config_key in lora_cfg:
             value = lora_cfg[config_key]
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise ComfyUIError(f"설정 'lora.{config_key}'은 유한한 숫자여야 합니다.")
-            _set_node_input(graph, node_ids, node_key, "strength_model", value, f"lora.{config_key}")
+            first_node_id = first_lora_node_ids.get(tier)
+            if first_node_id is not None:
+                first_node = graph[first_node_id]
+                first_inputs = first_node.get("inputs")
+                if not isinstance(first_inputs, dict):
+                    raise ComfyUIError(f"워크플로 LoRA 노드 {first_node_id}의 inputs 형식이 올바르지 않습니다.")
+                first_inputs["strength_model"] = value
+            else:
+                _set_node_input(graph, node_ids, node_key, "strength_model", value, f"lora.{config_key}")
 
     # Output prefix; the timestamp is appended later if enabled.
     if "filename_prefix" in output_cfg:
