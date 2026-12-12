@@ -40,44 +40,32 @@ sampler:
   shift: 5
 
 models: 
-  high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors' #  4스탭 포함
-  low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors' #  4스탭 포함
-  # high_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-high-nvfp4.safetensors' #  4스탭 포함
-  # low_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-low-nvfp4.safetensors' #  4스탭 포함
-  # high_unet_name: 'wan\SmoothMix_I2V_High_v2.safetensors' #  4스탭 없음
-  # low_unet_name: 'wan\SmoothMix_I2V_Low_v2.safetensors' #  4스탭 없음
   # Randomly rotate a model profile after a number of successful generations.
   # Each profile binds its High/Low UNETs to its own required LoRA lists.
   # Uncomment and replace the sample filenames to enable.
-  #
-  # rotation:
-  #   every: 8
-  #   profiles:
-  #     - name: 'Model 1'
-  #       high_unet_name: 'wan\\Model1_HIGH.safetensors'
-  #       low_unet_name: 'wan\\Model1_LOW.safetensors'
-  #       lora:
-  #         high:
-  #           - name: 'wan\\Model1_Required_HIGH.safetensors'
-  #             strength: 1.0
-  #         low:
-  #           - name: 'wan\\Model1_Required_LOW.safetensors'
-  #             strength: 1.0
-  #     - name: 'Model 2'
-  #       high_unet_name: 'wan\\Model2_HIGH.safetensors'
-  #       low_unet_name: 'wan\\Model2_LOW.safetensors'
-  #       # No lora section: both High and Low use no LoRAs.
-  #     - name: 'Model 3'
-  #       high_unet_name: 'wan\\Model3_HIGH.safetensors'
-  #       low_unet_name: 'wan\\Model3_LOW.safetensors'
-  #       lora:
-  #         high:
-  #           - name: 'wan\\Model3_Required_HIGH.safetensors'
-  #             strength: 1.0
-  #         low: []
+  rotation:
+    every: 8
+    profiles:
+      - name: 'Model 1'
+        high_unet_name: 'wan\SmoothMix_I2V_High_v2.safetensors'
+        low_unet_name: 'wan\SmoothMix_I2V_Low_v2.safetensors'
+        lora:
+          high:
+            - name: 'wan\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+              strength: 1.0
+          low:
+            - name: 'wan\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+              strength: 1.0
+      - name: 'Model 2'
+        high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
+        low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
+      - name: 'Model 3'
+        high_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-high-nvfp4.safetensors'
+        low_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-low-nvfp4.safetensors'
+ 
 
 output:
-  filename_prefix: 'video/DaSiWa-nvfp4-SmoothXXXAnimation'
+  filename_prefix: 'video/wan'
   # filename_prefix: 'video/Moe'
   timestamp: true
 

@@ -30,7 +30,7 @@ goto :pause_exit
 echo.
 echo Runner stopped by user.
 set "FINAL_EXIT_CODE=0"
-goto :run
+goto :pause_exit
 
 :success
 echo.
@@ -63,4 +63,5 @@ set "FINAL_EXIT_CODE=1"
 :pause_exit
 echo.
 pause
+goto :run
 exit /b %FINAL_EXIT_CODE%
