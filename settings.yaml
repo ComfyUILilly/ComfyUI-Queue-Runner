@@ -45,8 +45,8 @@ models:
   high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
   low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
 
-# Each entry configures an existing LoraLoaderModelOnly node in the workflow.
-# Add another list item when the workflow contains another connected LoRA node.
+# Each entry creates/configures a LoraLoaderModelOnly node and joins it to the chain.
+# node_id is optional; when omitted, an unused numeric node ID is generated.
 lora:
   high:
     - node_id: '91'
