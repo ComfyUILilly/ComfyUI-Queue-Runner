@@ -10,6 +10,7 @@ import json
 from datetime import datetime
 import math
 import os
+import re
 import secrets
 import sys
 import time
@@ -813,8 +814,27 @@ def randomize_seed_inputs(payload: dict[str, Any]) -> list[tuple[str, int]]:
     return changed
 
 
-def append_filename_prefix_timestamp(payload: dict[str, Any], timestamp: str) -> int:
-    """Append one timestamp suffix to every string filename_prefix in the workflow."""
+def append_filename_prefix_timestamp(
+    payload: dict[str, Any],
+    timestamp: str | None,
+    profile_name: str | None = None,
+) -> int:
+    """Append the active model profile name, then an optional timestamp, to output prefixes."""
+    suffix_parts: list[str] = []
+
+    if profile_name:
+        # Windows filename components cannot contain these characters.
+        safe_profile_name = re.sub(r'[<>:"/\\|?*\\x00-\\x1f]', "_", profile_name).strip(" .")
+        if safe_profile_name:
+            suffix_parts.append(safe_profile_name)
+
+    if timestamp:
+        suffix_parts.append(timestamp)
+
+    if not suffix_parts:
+        return 0
+
+    suffix = "-".join(suffix_parts)
     updated_count = 0
 
     def visit(value: Any) -> None:
@@ -823,7 +843,7 @@ def append_filename_prefix_timestamp(payload: dict[str, Any], timestamp: str) ->
         if isinstance(value, dict):
             for key, child in value.items():
                 if key == "filename_prefix" and isinstance(child, str):
-                    value[key] = f"{child}-{timestamp}"
+                    value[key] = f"{child}-{suffix}"
                     updated_count += 1
                 else:
                     visit(child)
@@ -1176,17 +1196,32 @@ def main() -> int:
             else:
                 print("랜덤 seed: 설정에서 비활성화됨")
 
-            if timestamp_enabled:
-                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                changed_prefixes = append_filename_prefix_timestamp(payload, timestamp)
+            timestamp = (
+                datetime.now().strftime("%Y%m%d_%H%M%S")
+                if timestamp_enabled else None
+            )
+            profile_name = selected_profile["name"] if selected_profile is not None else None
+
+            if timestamp is not None or profile_name:
+                changed_prefixes = append_filename_prefix_timestamp(
+                    payload,
+                    timestamp,
+                    profile_name,
+                )
                 if changed_prefixes:
+                    suffix_parts = []
+                    if profile_name:
+                        suffix_parts.append(profile_name)
+                    if timestamp:
+                        suffix_parts.append(timestamp)
                     print(
-                        f"filename_prefix suffix: -{timestamp} "
+                        f"filename_prefix suffix: -{ '-'.join(suffix_parts) } "
                         f"({changed_prefixes} field(s) updated)"
                     )
                 else:
                     print("주의: workflow에서 filename_prefix 항목을 찾지 못했습니다.")
-            else:
+
+            if not timestamp_enabled:
                 print("파일명 타임스탬프: 설정에서 비활성화됨")
 
             prompt_id = submit_workflow(args.server, payload, cycle)
