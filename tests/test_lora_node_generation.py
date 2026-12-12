@@ -188,6 +188,25 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.assertNotIn("old_LoRA", graph)
         self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["wrapper_H", 0])
 
+
+    def test_configured_chain_replaces_old_connected_lora_nodes(self):
+        payload = sample_payload()
+        graph = payload["prompt"]
+        add_lora_chain(graph, "unet_H", ["old_H1", "old_H2"], "high")
+        graph["consumer_H"]["inputs"]["model"] = ["old_H2", 0]
+
+        self.apply_config(
+            payload,
+            base_settings(
+                lora={"high": [{"node_id": "new_H", "name": "new_high.safetensors"}]}
+            ),
+        )
+
+        self.assertNotIn("old_H1", graph)
+        self.assertNotIn("old_H2", graph)
+        self.assertEqual(graph["new_H"]["inputs"]["model"], ["unet_H", 0])
+        self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["new_H", 0])
+
     def test_legacy_strength_keeps_legacy_lora_node(self):
         payload = sample_payload()
         graph = payload["prompt"]
@@ -195,6 +214,7 @@ class LoraNodeGenerationTests(unittest.TestCase):
             "class_type": "LoraLoaderModelOnly",
             "inputs": {"model": ["unet_H", 0], "lora_name": "old.safetensors", "strength_model": 0.2},
         }
+        graph["consumer_H"]["inputs"]["model"] = ["91", 0]
         settings = base_settings(
             node_ids={"unet_high": "unet_H", "unet_low": "unet_L", "lora_high": "91"},
             lora={"high_strength": 0.75},
@@ -202,7 +222,7 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.apply_config(payload, settings)
         self.assertIn("91", graph)
         self.assertEqual(graph["91"]["inputs"]["strength_model"], 0.75)
-        self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["unet_H", 0])
+        self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["91", 0])
 
 
 if __name__ == "__main__":
