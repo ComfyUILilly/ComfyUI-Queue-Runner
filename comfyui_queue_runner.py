@@ -1177,7 +1177,7 @@ def main() -> int:
                 save_model_rotation_state(rotation_state_path, rotation_state)
                 active_settings = apply_model_profile(settings, selected_profile)
                 print(
-                    f"현재 모델: {selected_profile['name']} "
+                    f"현재 name: {selected_profile['name']} "
                     f"({rotation_state['completed_in_batch']}/{rotation['every']}개 성공)"
                 )
 
