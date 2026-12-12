@@ -207,6 +207,25 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.assertEqual(graph["new_H"]["inputs"]["model"], ["unet_H", 0])
         self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["new_H", 0])
 
+
+    def test_legacy_strength_can_override_first_node_of_new_list(self):
+        payload = sample_payload()
+        settings = base_settings(
+            node_ids={
+                "unet_high": "unet_H",
+                "unet_low": "unet_L",
+                "lora_high": "legacy_H",
+            },
+            lora={
+                "high": [{"node_id": "named_H", "name": "high.safetensors", "strength": 1.0}],
+                "high_strength": 0.35,
+            },
+        )
+        self.apply_config(payload, settings)
+        self.assertEqual(
+            payload["prompt"]["named_H"]["inputs"]["strength_model"], 0.35
+        )
+
     def test_legacy_strength_keeps_legacy_lora_node(self):
         payload = sample_payload()
         graph = payload["prompt"]
