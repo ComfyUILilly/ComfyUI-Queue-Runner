@@ -70,7 +70,7 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 
 ### 여러 개의 LoRA 설정
 
-`lora.high`와 `lora.low`에 각 단계에서 사용할 LoRA 노드를 목록으로 지정합니다. 각 항목은 `name`, `strength`, 선택 항목인 `node_id`로 구성됩니다. `node_id`를 생략하면 워크플로에서 사용하지 않는 숫자 ID를 자동 할당하고 `LoraLoaderModelOnly` 노드를 생성합니다. 아래 예시는 High/Low 각각 두 개의 LoRA를 순서대로 연결하는 설정입니다.
+`lora.high`와 `lora.low`에 각 단계에서 사용할 LoRA 노드를 목록으로 지정합니다. 각 항목은 `name`, `strength`, 선택 항목인 `node_id`로 구성됩니다. `node_id`는 숫자뿐 아니라 문자열 ID도 사용할 수 있습니다. 생략하면 사용하지 않는 숫자 ID를 자동 할당하고 `LoraLoaderModelOnly` 노드를 생성합니다. `lora` 섹션을 통째로 생략하거나 `lora: {}` 또는 `high: []`, `low: []`로 비워 두면 LoRA 노드를 생성하거나 기존 연결을 변경하지 않습니다. 이 경우 원본 워크플로에 이미 들어 있는 LoRA 노드는 그대로 실행됩니다. 아래 예시는 High/Low 각각 두 개의 LoRA를 순서대로 연결하는 설정입니다.
 
 ```yaml
 lora:
@@ -90,7 +90,7 @@ lora:
       strength: 1.0
 ```
 
-LoRA를 더 추가하려면 해당 단계 목록에 항목을 추가하면 됩니다. Runner가 API 워크플로에 `LoraLoaderModelOnly` 노드를 자동 생성하고, 첫 노드는 해당 High/Low UNET에, 이후 노드는 직전 LoRA 노드에 연결합니다. 마지막 LoRA 노드를 기존 하위 모델 입력에 자동 연결하므로 워크플로 편집기에서 노드를 직접 추가하거나 선을 연결할 필요가 없습니다. `node_id`를 지정하면 해당 ID를 사용하며, 생략하면 현재 워크플로의 최대 숫자 ID 다음부터 비어 있는 ID를 할당합니다. 기존에 해당 ID의 `LoraLoaderModelOnly` 노드가 있으면 재사용합니다. 기존 `high_strength`/`low_strength` 설정도 이전 버전 호환을 위해 지원합니다.
+LoRA를 더 추가하려면 해당 단계 목록에 항목을 추가하면 됩니다. Runner가 API 워크플로에 `LoraLoaderModelOnly` 노드를 자동 생성하고, 첫 노드는 해당 High/Low UNET에, 이후 노드는 직전 LoRA 노드에 연결합니다. 마지막 LoRA 노드를 기존 하위 모델 입력에 자동 연결하므로 워크플로 편집기에서 노드를 직접 추가하거나 선을 연결할 필요가 없습니다. `node_id`를 지정하면 숫자 또는 문자 ID 모두 해당 ID를 사용하며, 생략하면 현재 워크플로의 숫자 ID와 설정에서 예약한 ID를 피해서 비어 있는 숫자 ID를 할당합니다. 기존에 해당 ID의 `LoraLoaderModelOnly` 노드가 있으면 재사용합니다. 기존 `high_strength`/`low_strength` 설정도 이전 버전 호환을 위해 지원합니다.
 
 ### 두 단계 KSampler
 
@@ -123,7 +123,7 @@ Positive TXT 파일은 `settings.yaml`의 `prompts.positive_files` 순서대로 
 - 원본 워크플로, 설정 파일, 프롬프트 TXT는 수정하지 않습니다.
 - 설정과 TXT는 큐가 비워진 뒤 매회 다시 읽으므로, 작업이 실행되는 동안 저장한 변경 사항은 다음 제출에 반영됩니다.
 
-## YAML 라이브러리
+## 테스트\n\n프로젝트 루트에서 `python -m unittest discover -s tests -v`를 실행하면 LoRA 노드 생성, 문자열 ID, 자동 ID 예약, 중복 ID, LoRA 미사용 시나리오를 검사할 수 있습니다.\n\n## YAML 라이브러리
 
 `settings.yaml`과 YAML 워크플로에는 PyYAML이 필요합니다. JSON 워크플로를 쓰더라도 설정 파일은 YAML이므로 PyYAML이 필요합니다. ComfyUI에 포함된 임베디드 Python에 없으면 설치합니다.
 
