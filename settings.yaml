@@ -46,7 +46,7 @@ models:
   rotation:
     every: 8
     profiles:
-      - name: 'Model 1'
+      - name: 'SmoothMix-fp8'
         high_unet_name: 'wan\SmoothMix_I2V_High_v2.safetensors'
         low_unet_name: 'wan\SmoothMix_I2V_Low_v2.safetensors'
         lora:
@@ -56,16 +56,19 @@ models:
           low:
             - name: 'wan\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
               strength: 1.0
-      - name: 'Model 2'
+      - name: 'DaSiWa-fp8'
+        high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_fp8.safetensors'
+        low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_fp8.safetensors'
+      - name: 'DaSiWa-nvfp4'
         high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
         low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
-      - name: 'Model 3'
+      - name: 'Moe-nvfp4'
         high_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-high-nvfp4.safetensors'
         low_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-low-nvfp4.safetensors'
  
 
 output:
-  filename_prefix: 'video/wan'
+  filename_prefix: 'video/'
   # filename_prefix: 'video/Moe'
   timestamp: true
 
