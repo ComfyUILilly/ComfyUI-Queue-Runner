@@ -13,8 +13,6 @@ node_ids:
   sampling_low: '55'
   unet_high: '37'
   unet_low: '56'
-  lora_high: '91'
-  lora_low: '92'
   positive_prompt: '102'
   negative_prompt: '7'
 
@@ -53,20 +51,16 @@ output:
 
 # Optional: omit this entire 'lora' section (or use empty lists) to remove
 # existing LoraLoaderModelOnly nodes attached to the matching High/Low UNET.
-# node_id accepts text or numbers; omit it to generate an unused numeric ID.
+# Node IDs are generated automatically; users only configure model names and strengths.
 lora:
   high:
-    - node_id: '91'
       name: 'wan\\SmoothXXXAnimation_High.safetensors'
       strength: 1.0
-    - node_id: '107'
       name: 'wan\\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
       strength: 1.0
   low:
-    - node_id: '92'
       name: 'wan\\SmoothXXXAnimation_Low.safetensors'
       strength: 1.0
-    - node_id: '108'
       name: 'wan\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
       strength: 1.0
 
