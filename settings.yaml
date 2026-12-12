@@ -66,9 +66,7 @@ models:
   #     - name: 'Model 2'
   #       high_unet_name: 'wan\\Model2_HIGH.safetensors'
   #       low_unet_name: 'wan\\Model2_LOW.safetensors'
-  #       lora:
-  #         high: []
-  #         low: []
+  #       # No lora section: both High and Low use no LoRAs.
   #     - name: 'Model 3'
   #       high_unet_name: 'wan\\Model3_HIGH.safetensors'
   #       low_unet_name: 'wan\\Model3_LOW.safetensors'
