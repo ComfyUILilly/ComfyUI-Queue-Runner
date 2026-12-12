@@ -70,27 +70,27 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 
 ### 여러 개의 LoRA 설정
 
-`lora.high`와 `lora.low`에 각 단계에서 사용할 LoRA 노드를 목록으로 지정합니다. 각 항목은 `name`, `strength`, 선택 항목인 `node_id`로 구성됩니다. `node_id`는 숫자뿐 아니라 문자열 ID도 사용할 수 있습니다. 생략하면 사용하지 않는 숫자 ID를 자동 할당하고 `LoraLoaderModelOnly` 노드를 생성합니다. `lora` 섹션을 생략하거나 `lora: {}`, `high: []`, `low: []`로 비우면 해당 단계의 기존 `LoraLoaderModelOnly` 노드를 API 제출 전에 제거합니다. 제거된 노드의 입력을 사용하던 후속 노드는 원래 UNET 또는 직전의 비-LoRA 모델 노드에 다시 연결합니다. High만 비우면 High 체인만 제거하고 Low는 별도로 처리합니다. 해당 UNET의 모델 연결 경로와 무관한 독립적인 LoRA 노드는 건드리지 않습니다. 아래 예시는 High/Low 각각 두 개의 LoRA를 순서대로 연결하는 설정입니다.
+사용자는 LoRA 모델 파일명과 강도만 지정하면 됩니다. 노드 ID는 Runner가 현재 워크플로와 충돌하지 않도록 자동으로 생성하고 연결하므로 직접 입력하거나 관리할 필요가 없습니다.
 
 ```yaml
 lora:
   high:
-    - node_id: '91'
-      name: 'wan\\SmoothXXXAnimation_High.safetensors'
+    - name: 'wan\\SmoothXXXAnimation_High.safetensors'
       strength: 1.0
-    - node_id: '107'
-      name: 'wan\\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+    - name: 'wan\\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
       strength: 1.0
   low:
-    - node_id: '92'
-      name: 'wan\\SmoothXXXAnimation_Low.safetensors'
+    - name: 'wan\\SmoothXXXAnimation_Low.safetensors'
       strength: 1.0
-    - node_id: '108'
-      name: 'wan\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+    - name: 'wan\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
       strength: 1.0
 ```
 
-LoRA를 더 추가하려면 해당 단계 목록에 항목을 추가하면 됩니다. Runner가 API 워크플로에 `LoraLoaderModelOnly` 노드를 자동 생성하고, 첫 노드는 해당 High/Low UNET에, 이후 노드는 직전 LoRA 노드에 연결합니다. 마지막 LoRA 노드를 기존 하위 모델 입력에 자동 연결하므로 워크플로 편집기에서 노드를 직접 추가하거나 선을 연결할 필요가 없습니다. `node_id`를 지정하면 숫자 또는 문자 ID 모두 해당 ID를 사용하며, 생략하면 현재 워크플로의 숫자 ID와 설정에서 예약한 ID를 피해서 비어 있는 숫자 ID를 할당합니다. 기존에 해당 ID의 `LoraLoaderModelOnly` 노드가 있으면 재사용합니다. 기존 `high_strength`/`low_strength` 설정도 이전 버전 호환을 위해 지원합니다.
+목록 순서대로 LoRA를 연결합니다. 첫 번째 LoRA는 해당 High/Low UNET에 연결되고, 다음 LoRA는 직전 LoRA에 연결됩니다. 마지막 LoRA 출력은 기존 후속 모델 입력에 자동 연결됩니다.
+
+LoRA를 사용하지 않으려면 `lora` 항목을 통째로 생략하거나 `lora: {}`로 설정하면 됩니다. 특정 단계만 제외하려면 해당 목록을 비웁니다(`high: []` 또는 `low: []`). 제외된 단계에 기존 `LoraLoaderModelOnly` 노드가 있으면 제거하고 원래 모델 연결을 복구합니다. 기존 설정 파일에 남아 있는 `node_id` 값은 호환성을 위해 무시되며, 새 노드 ID는 항상 자동으로 정해집니다.
+
+기존 `high_strength`/`low_strength` 설정도 이전 버전 호환을 위해 지원합니다.
 
 ### 두 단계 KSampler
 
