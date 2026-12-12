@@ -103,72 +103,70 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.apply_config(
             payload,
             base_settings(
-                lora={"high": [], "low": [{"node_id": "new_L", "name": "new_low.safetensors"}]}
+                lora={"high": [], "low": [{"name": "new_low.safetensors"}]}
             ),
         )
 
         self.assertNotIn("old_H", graph)
         self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["unet_H", 0])
         self.assertNotIn("old_L", graph)
-        self.assertEqual(graph["new_L"]["inputs"]["model"], ["unet_L", 0])
-        self.assertEqual(graph["consumer_L"]["inputs"]["model"], ["new_L", 0])
+        generated_low_id = graph["consumer_L"]["inputs"]["model"][0]
+        self.assertEqual(graph[generated_low_id]["inputs"]["model"], ["unet_L", 0])
+        self.assertEqual(graph[generated_low_id]["inputs"]["lora_name"], "new_low.safetensors")
 
-    def test_textual_node_ids_are_supported_and_connected(self):
+    def test_node_ids_are_automatically_generated_for_each_entry(self):
         payload = sample_payload()
-        settings = base_settings(
-            lora={"high": [{"node_id": "High_LoRA_A", "name": "high.safetensors"}]}
-        )
-        self.apply_config(payload, settings)
         graph = payload["prompt"]
-        self.assertEqual(
-            graph["High_LoRA_A"]["inputs"]["model"], ["unet_H", 0]
-        )
-        self.assertEqual(
-            graph["consumer_H"]["inputs"]["model"], ["High_LoRA_A", 0]
-        )
-        self.assertEqual(graph["consumer_L"]["inputs"]["model"], ["unet_L", 0])
-
-    def test_missing_id_is_generated_without_stealing_reserved_id(self):
-        payload = sample_payload()
-        payload["prompt"]["8"] = {"class_type": "OtherNode", "inputs": {}}
+        graph["8"] = {"class_type": "OtherNode", "inputs": {}}
         settings = base_settings(
             lora={
-                "high": [{"name": "high.safetensors"}],
-                "low": [{"node_id": "9", "name": "low.safetensors"}],
+                "high": [
+                    {"name": "high1.safetensors"},
+                    {"name": "high2.safetensors"},
+                ],
+                "low": [{"name": "low1.safetensors"}],
+            }
+        )
+        self.apply_config(payload, settings)
+
+        high2_id = graph["consumer_H"]["inputs"]["model"][0]
+        high1_id = graph[high2_id]["inputs"]["model"][0]
+        low1_id = graph["consumer_L"]["inputs"]["model"][0]
+        self.assertEqual(high1_id, "9")
+        self.assertEqual(high2_id, "10")
+        self.assertEqual(low1_id, "11")
+        self.assertEqual(graph[high1_id]["inputs"]["lora_name"], "high1.safetensors")
+        self.assertEqual(graph[high2_id]["inputs"]["lora_name"], "high2.safetensors")
+        self.assertEqual(graph[low1_id]["inputs"]["lora_name"], "low1.safetensors")
+
+    def test_old_node_id_fields_are_ignored(self):
+        payload = sample_payload()
+        settings = base_settings(
+            lora={
+                "high": [{"node_id": "user_does_not_manage_this", "name": "high.safetensors"}]
             }
         )
         self.apply_config(payload, settings)
         graph = payload["prompt"]
-        self.assertIn("10", graph)
-        self.assertIn("9", graph)
-        self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["10", 0])
-        self.assertEqual(graph["consumer_L"]["inputs"]["model"], ["9", 0])
+        generated_id = graph["consumer_H"]["inputs"]["model"][0]
+        self.assertNotEqual(generated_id, "user_does_not_manage_this")
+        self.assertEqual(graph[generated_id]["inputs"]["lora_name"], "high.safetensors")
 
-    def test_duplicate_text_or_numeric_ids_across_tiers_are_rejected(self):
-        for duplicate in ("shared", "91"):
-            with self.subTest(node_id=duplicate):
-                payload = sample_payload()
-                settings = base_settings(
-                    lora={
-                        "high": [{"node_id": duplicate, "name": "high.safetensors"}],
-                        "low": [{"node_id": duplicate, "name": "low.safetensors"}],
-                    }
-                )
-                with self.assertRaises(ComfyUIError):
-                    self.apply_config(payload, settings)
-
-    def test_explicit_existing_lora_node_is_reused(self):
+    def test_explicit_existing_lora_node_is_replaced_by_generated_node(self):
         payload = sample_payload()
-        payload["prompt"]["existing-A"] = {
+        graph = payload["prompt"]
+        graph["old_manual_id"] = {
             "class_type": "LoraLoaderModelOnly",
             "inputs": {"model": ["unet_H", 0], "lora_name": "old.safetensors", "strength_model": 0.1},
         }
+        graph["consumer_H"]["inputs"]["model"] = ["old_manual_id", 0]
         settings = base_settings(
-            lora={"high": [{"node_id": "existing-A", "name": "new.safetensors", "strength": 0.7}]}
+            lora={"high": [{"node_id": "old_manual_id", "name": "new.safetensors", "strength": 0.7}]}
         )
         self.apply_config(payload, settings)
-        self.assertEqual(payload["prompt"]["existing-A"]["inputs"]["lora_name"], "new.safetensors")
-        self.assertEqual(payload["prompt"]["consumer_H"]["inputs"]["model"], ["existing-A", 0])
+        self.assertNotIn("old_manual_id", graph)
+        generated_id = graph["consumer_H"]["inputs"]["model"][0]
+        self.assertEqual(graph[generated_id]["inputs"]["lora_name"], "new.safetensors")
 
     def test_removal_bypasses_intermediate_model_wrapper(self):
         payload = sample_payload()
@@ -188,7 +186,6 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.assertNotIn("old_LoRA", graph)
         self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["wrapper_H", 0])
 
-
     def test_configured_chain_replaces_old_connected_lora_nodes(self):
         payload = sample_payload()
         graph = payload["prompt"]
@@ -198,32 +195,28 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.apply_config(
             payload,
             base_settings(
-                lora={"high": [{"node_id": "new_H", "name": "new_high.safetensors"}]}
+                lora={"high": [{"name": "new_high.safetensors"}]}
             ),
         )
 
         self.assertNotIn("old_H1", graph)
         self.assertNotIn("old_H2", graph)
-        self.assertEqual(graph["new_H"]["inputs"]["model"], ["unet_H", 0])
-        self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["new_H", 0])
-
+        generated_id = graph["consumer_H"]["inputs"]["model"][0]
+        self.assertEqual(graph[generated_id]["inputs"]["model"], ["unet_H", 0])
+        self.assertEqual(graph[generated_id]["inputs"]["lora_name"], "new_high.safetensors")
 
     def test_legacy_strength_can_override_first_node_of_new_list(self):
         payload = sample_payload()
         settings = base_settings(
-            node_ids={
-                "unet_high": "unet_H",
-                "unet_low": "unet_L",
-                "lora_high": "legacy_H",
-            },
             lora={
-                "high": [{"node_id": "named_H", "name": "high.safetensors", "strength": 1.0}],
+                "high": [{"name": "high.safetensors", "strength": 1.0}],
                 "high_strength": 0.35,
             },
         )
         self.apply_config(payload, settings)
+        generated_id = payload["prompt"]["consumer_H"]["inputs"]["model"][0]
         self.assertEqual(
-            payload["prompt"]["named_H"]["inputs"]["strength_model"], 0.35
+            payload["prompt"][generated_id]["inputs"]["strength_model"], 0.35
         )
 
     def test_legacy_strength_keeps_legacy_lora_node(self):
@@ -242,6 +235,7 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.assertIn("91", graph)
         self.assertEqual(graph["91"]["inputs"]["strength_model"], 0.75)
         self.assertEqual(graph["consumer_H"]["inputs"]["model"], ["91", 0])
+
 
 
 if __name__ == "__main__":
