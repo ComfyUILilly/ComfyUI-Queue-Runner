@@ -98,15 +98,13 @@ models:
       - name: 'Model 3'
         high_unet_name: 'wan\\Model3_HIGH.safetensors'
         low_unet_name: 'wan\\Model3_LOW.safetensors'
-        lora:
-          high: []
-          low: []
+        # No lora section: both High and Low use empty LoRA lists.
 ```
 
 - `every: 8`: 한 프로필로 생성 성공이 8회 확인되면 다음 프로필을 선택합니다.
 - 첫 프로필도 무작위로 선택합니다. 다음 프로필은 직전과 다른 프로필 중에서 무작위로 선택합니다(프로필이 하나뿐이면 그대로 유지).
 - 각 프로필의 `lora.high`와 `lora.low`는 해당 모델 전용입니다. 다른 프로필이나 전역 LoRA 설정이 섞이지 않습니다.
-- 특정 모델에 LoRA가 필요 없다면 두 목록을 빈 목록으로 설정합니다. 해당 UNET에 연결된 기존 LoRA 노드는 제거됩니다.
+- 특정 모델에 LoRA가 필요 없다면 프로필에서 `lora` 항목 자체를 생략하면 됩니다. High/Low 모두 빈 목록으로 처리됩니다. 한쪽만 제외하려면 `lora.high: []` 또는 `lora.low: []`처럼 해당 목록을 비우면 됩니다. 제외된 단계에 기존 `LoraLoaderModelOnly` 노드가 있으면 제거하고 원래 모델 연결을 복구합니다.
 - `models.high_unet_name`, `models.low_unet_name` 및 최상위 `lora` 설정은 순환 기능을 사용하지 않을 때 기본값으로 적용됩니다.
 - 현재 모델, 배치 내 성공 횟수, 진행 중인 Prompt ID는 설정 파일 옆의 `model_rotation_state.json`에 저장됩니다. 이 상태 파일은 실행 중 자동 생성되며 Git 저장소에는 올라가지 않습니다. 프로그램을 다시 실행해도 이어집니다. 프로필 구성이 바뀌면 새 순환으로 시작합니다.
 - 배치 횟수는 제출 수가 아니라 ComfyUI의 `/history/{prompt_id}`에서 성공 상태가 확인된 작업만 셉니다. 실패하거나 실행 기록을 확인할 수 없는 작업은 횟수에 포함하지 않고 같은 모델을 유지합니다.
