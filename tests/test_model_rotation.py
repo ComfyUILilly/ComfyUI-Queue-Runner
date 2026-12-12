@@ -63,11 +63,27 @@ class ModelRotationTests(unittest.TestCase):
             ["Model 1", "Model 2", "Model 3"],
         )
 
-    def test_profiles_require_explicit_lora_mapping(self):
+    def test_missing_profile_lora_defaults_to_empty_high_and_low_lists(self):
         settings = rotation_settings()
         del settings["models"]["rotation"]["profiles"][0]["lora"]
-        with self.assertRaises(ComfyUIError):
-            load_model_rotation_config(settings)
+
+        rotation = load_model_rotation_config(settings)
+        profile = rotation["profiles"][0]
+
+        self.assertEqual(profile["lora"], {"high": [], "low": []})
+        active = apply_model_profile(settings, profile)
+        self.assertEqual(active["lora"], {"high": [], "low": []})
+        self.assertIn("global_lora.safetensors", str(settings["lora"]))
+
+    def test_null_profile_lora_defaults_to_empty_high_and_low_lists(self):
+        settings = rotation_settings()
+        settings["models"]["rotation"]["profiles"][0]["lora"] = None
+
+        rotation = load_model_rotation_config(settings)
+        self.assertEqual(
+            rotation["profiles"][0]["lora"],
+            {"high": [], "low": []},
+        )
 
     def test_profile_binds_unets_and_replaces_global_lora(self):
         settings = rotation_settings()
