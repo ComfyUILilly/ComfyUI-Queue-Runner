@@ -824,7 +824,7 @@ def append_filename_prefix_timestamp(
 
     if profile_name:
         # Windows filename components cannot contain these characters.
-        safe_profile_name = re.sub(r'[<>:"/\\|?*\\x00-\\x1f]', "_", profile_name).strip(" .")
+        safe_profile_name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", profile_name).strip(" .")
         if safe_profile_name:
             suffix_parts.append(safe_profile_name)
 
