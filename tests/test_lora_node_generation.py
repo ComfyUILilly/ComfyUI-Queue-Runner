@@ -4,6 +4,8 @@ import copy
 import unittest
 from pathlib import Path
 
+import yaml
+
 from comfyui_queue_runner import ComfyUIError, apply_settings
 
 
@@ -139,6 +141,19 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.assertEqual(graph[high2_id]["inputs"]["lora_name"], "high2.safetensors")
         self.assertEqual(graph[low1_id]["inputs"]["lora_name"], "low1.safetensors")
 
+
+    def test_sample_settings_yaml_is_valid_and_hides_lora_node_ids(self):
+        settings_path = Path(__file__).resolve().parents[1] / "settings.yaml"
+        settings = yaml.safe_load(settings_path.read_text(encoding="utf-8"))
+        self.assertIsInstance(settings, dict)
+        self.assertNotIn("lora_high", settings.get("node_ids", {}))
+        self.assertNotIn("lora_low", settings.get("node_ids", {}))
+        for tier in ("high", "low"):
+            for entry in settings["lora"][tier]:
+                self.assertEqual(set(entry), {"name", "strength"})
+                self.assertIsInstance(entry["name"], str)
+                self.assertIsInstance(entry["strength"], (int, float))
+
     def test_old_node_id_fields_are_ignored(self):
         payload = sample_payload()
         settings = base_settings(
@@ -152,7 +167,7 @@ class LoraNodeGenerationTests(unittest.TestCase):
         self.assertNotEqual(generated_id, "user_does_not_manage_this")
         self.assertEqual(graph[generated_id]["inputs"]["lora_name"], "high.safetensors")
 
-    def test_explicit_existing_lora_node_is_replaced_by_generated_node(self):
+    def test_existing_lora_node_is_replaced_by_generated_node(self):
         payload = sample_payload()
         graph = payload["prompt"]
         graph["old_manual_id"] = {
@@ -161,7 +176,7 @@ class LoraNodeGenerationTests(unittest.TestCase):
         }
         graph["consumer_H"]["inputs"]["model"] = ["old_manual_id", 0]
         settings = base_settings(
-            lora={"high": [{"node_id": "old_manual_id", "name": "new.safetensors", "strength": 0.7}]}
+            lora={"high": [{"name": "new.safetensors", "strength": 0.7}]}
         )
         self.apply_config(payload, settings)
         self.assertNotIn("old_manual_id", graph)
