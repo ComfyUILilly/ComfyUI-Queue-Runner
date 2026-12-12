@@ -45,9 +45,23 @@ models:
   high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
   low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
 
+# Each entry configures an existing LoraLoaderModelOnly node in the workflow.
+# Add another list item when the workflow contains another connected LoRA node.
 lora:
-  high_strength: 1.0
-  low_strength: 1.0
+  high:
+    - node_id: '91'
+      name: 'wan\\SmoothXXXAnimation_High.safetensors'
+      strength: 1.0
+    - node_id: '107'
+      name: 'wan\\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+      strength: 1.0
+  low:
+    - node_id: '92'
+      name: 'wan\\SmoothXXXAnimation_Low.safetensors'
+      strength: 1.0
+    - node_id: '108'
+      name: 'wan\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+      strength: 1.0
 
 output:
   filename_prefix: 'video/wan22'

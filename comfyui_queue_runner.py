@@ -475,7 +475,44 @@ def apply_settings(
                 raise ComfyUIError(f"설정 'models.{config_key}'는 비어 있지 않은 문자열이어야 합니다.")
             _set_node_input(graph, node_ids, node_key, "unet_name", value, f"models.{config_key}")
 
-    # High/Low model-only LoRA strengths.
+    # Configure any number of existing High/Low model-only LoRA nodes.
+    # Each node must already exist in the API workflow and be wired into the model chain.
+    for tier in ("high", "low"):
+        entries = lora_cfg.get(tier)
+        if entries is not None:
+            if not isinstance(entries, list):
+                raise ComfyUIError(f"설정 'lora.{tier}'는 LoRA 항목 목록이어야 합니다.")
+            for index, entry in enumerate(entries):
+                label = f"lora.{tier}[{index}]"
+                if not isinstance(entry, dict):
+                    raise ComfyUIError(f"설정 '{label}'은 객체여야 합니다.")
+                node_id = entry.get("node_id")
+                name = entry.get("name")
+                strength = entry.get("strength", 1.0)
+                if not isinstance(node_id, (str, int)) or isinstance(node_id, bool) or not str(node_id).strip():
+                    raise ComfyUIError(f"설정 '{label}.node_id'는 노드 ID 문자열 또는 정수여야 합니다.")
+                if not isinstance(name, str) or not name.strip():
+                    raise ComfyUIError(f"설정 '{label}.name'은 비어 있지 않은 모델 파일명이 필요합니다.")
+                if isinstance(strength, bool) or not isinstance(strength, (int, float)) or not math.isfinite(strength):
+                    raise ComfyUIError(f"설정 '{label}.strength'는 유한한 숫자여야 합니다.")
+                node_key = str(node_id)
+                node = graph.get(node_key)
+                if not isinstance(node, dict):
+                    raise ComfyUIError(
+                        f"워크플로에서 '{label}'의 노드 ID {node_key!r}를 찾지 못했습니다. "
+                        "LoRA 노드를 API 워크플로에 추가하고 연결했는지 확인하세요."
+                    )
+                inputs = node.get("inputs")
+                if not isinstance(inputs, dict) or "lora_name" not in inputs or "strength_model" not in inputs:
+                    raise ComfyUIError(
+                        f"노드 {node_key}는 lora_name/strength_model 입력이 있는 "
+                        "LoraLoaderModelOnly 노드가 아닙니다."
+                    )
+                inputs["lora_name"] = name
+                inputs["strength_model"] = strength
+                print(f"LoRA 적용: {tier.upper()} 노드 {node_key} / {name} / strength {strength}")
+
+    # Backward compatibility with the previous single-High/Low strength settings.
     for config_key, node_key in (("high_strength", "lora_high"), ("low_strength", "lora_low")):
         if config_key in lora_cfg:
             value = lora_cfg[config_key]

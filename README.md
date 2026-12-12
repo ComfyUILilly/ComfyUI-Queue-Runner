@@ -59,7 +59,7 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 | `video` | 프레임 수와 FPS | 67, 60 |
 | `sampler` | Steps, 분할 단계, CFG, Sampler, Scheduler, Shift | 57, 58, 54, 55 |
 | `models` | High/Low UNET 모델 파일명 | 37, 56 |
-| `lora` | High/Low LoRA 강도 | 91, 92 |
+| `lora` | High/Low 여러 LoRA 파일명과 강도 | 설정 목록의 노드 ID |
 | `output` | 저장 경로 접두사와 타임스탬프 사용 여부 | 61 |
 | `seed` | 매회 seed 무작위 변경 여부 | seed가 있는 모든 노드 |
 | `prompts` | Positive/Negative TXT 파일 경로 | 102, 7 |
@@ -67,6 +67,30 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 ### 모델 파일 변경
 
 `models.high_unet_name`과 `models.low_unet_name`에 ComfyUI `models/unet` 폴더 기준 모델 파일명을 지정합니다. 하위 폴더를 사용하는 경우 `wan\모델파일명.safetensors`처럼 상대 경로를 적습니다. 두 값은 각각 High UNET(노드 37)과 Low UNET(노드 56)의 `unet_name` 입력에 적용됩니다.
+
+### 여러 개의 LoRA 설정
+
+`lora.high`와 `lora.low`에 각 단계에서 사용할 LoRA 노드를 목록으로 지정합니다. 각 항목은 `node_id`, `name`, `strength`로 구성됩니다. 아래 예시는 첨부된 WAN 2.2 워크플로처럼 High/Low 각각 두 개의 LoRA를 순서대로 연결한 경우입니다.
+
+```yaml
+lora:
+  high:
+    - node_id: '91'
+      name: 'wan\\SmoothXXXAnimation_High.safetensors'
+      strength: 1.0
+    - node_id: '107'
+      name: 'wan\\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+      strength: 1.0
+  low:
+    - node_id: '92'
+      name: 'wan\\SmoothXXXAnimation_Low.safetensors'
+      strength: 1.0
+    - node_id: '108'
+      name: 'wan\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+      strength: 1.0
+```
+
+LoRA를 더 추가하려면 해당 단계 목록에 항목을 추가하고, 워크플로에도 해당 `LoraLoaderModelOnly` 노드를 추가해 모델 체인에 연결해야 합니다. Runner는 노드를 자동 생성하거나 연결하지 않고, 이미 존재하는 노드의 `lora_name`과 `strength_model`만 변경합니다. 목록 순서는 설정 적용 순서이며 실제 연결 순서는 워크플로의 노드 연결이 결정합니다. 기존 `high_strength`/`low_strength` 설정도 이전 버전 호환을 위해 지원합니다.
 
 ### 두 단계 KSampler
 
