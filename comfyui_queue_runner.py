@@ -365,7 +365,14 @@ def apply_settings(
     video_cfg = _section(settings, "video")
     sampler_cfg = _section(settings, "sampler")
     models_cfg = _section(settings, "models")
-    lora_cfg = _section(settings, "lora")
+    # LoRA is optional. An omitted or YAML-null section means no LoRA changes.
+    lora_value = settings.get("lora")
+    if lora_value is None:
+        lora_cfg: dict[str, Any] = {}
+    elif isinstance(lora_value, dict):
+        lora_cfg = lora_value
+    else:
+        raise ComfyUIError("settings.yaml의 'lora' 항목은 객체여야 합니다.")
     output_cfg = _section(settings, "output")
     seed_cfg = _section(settings, "seed")
     prompts_cfg = _section(settings, "prompts")
@@ -475,53 +482,86 @@ def apply_settings(
                 raise ComfyUIError(f"설정 'models.{config_key}'는 비어 있지 않은 문자열이어야 합니다.")
             _set_node_input(graph, node_ids, node_key, "unet_name", value, f"models.{config_key}")
 
-    # Build High/Low model-only LoRA chains. Missing nodes are created automatically.
-    # The first node receives the matching UNET; each following node receives
-    # the previous LoRA node. Downstream consumers are redirected to the chain tail.
-    next_generated_id = max(
-        (int(key) for key in graph if str(key).isdigit()),
-        default=0,
-    ) + 1
-
-    for tier, unet_key in (("high", "unet_high"), ("low", "unet_low")):
+    # Validate and reserve explicit IDs across BOTH tiers before assigning any
+    # generated IDs. IDs are opaque strings; numeric-looking IDs are not required.
+    explicit_lora_ids: set[str] = set()
+    lora_entries_by_tier: dict[str, list[dict[str, Any]]] = {}
+    for tier in ("high", "low"):
         entries = lora_cfg.get(tier)
         if entries is None:
-            continue
+            entries = []
         if not isinstance(entries, list):
             raise ComfyUIError(f"설정 'lora.{tier}'는 LoRA 항목 목록이어야 합니다.")
+        lora_entries_by_tier[tier] = entries
+
+        for index, entry in enumerate(entries):
+            label = f"lora.{tier}[{index}]"
+            if not isinstance(entry, dict):
+                raise ComfyUIError(f"설정 '{label}'은 객체여야 합니다.")
+            node_id = entry.get("node_id")
+            if node_id is None or (isinstance(node_id, str) and not node_id.strip()):
+                continue
+            if not isinstance(node_id, (str, int)) or isinstance(node_id, bool):
+                raise ComfyUIError(
+                    f"설정 '{label}.node_id'는 문자열 또는 정수여야 합니다."
+                )
+            node_key = str(node_id).strip()
+            if not node_key:
+                raise ComfyUIError(f"설정 '{label}.node_id'는 비어 있을 수 없습니다.")
+            if node_key in explicit_lora_ids:
+                raise ComfyUIError(
+                    f"LoRA node_id가 중복되었습니다: {node_key!r}. "
+                    "High/Low 목록 전체에서 서로 다른 ID를 사용하세요."
+                )
+            explicit_lora_ids.add(node_key)
+
+    occupied_node_ids = {str(key) for key in graph}
+    numeric_node_ids = [
+        int(node_id)
+        for node_id in occupied_node_ids
+        if node_id.isdecimal()
+    ]
+    next_generated_id = max(numeric_node_ids, default=0) + 1
+    reserved_node_ids = set(explicit_lora_ids)
+
+    # Build High/Low model-only LoRA chains. A node is generated when its
+    # configured ID is omitted or does not already exist in the API graph.
+    for tier, unet_key in (("high", "unet_high"), ("low", "unet_low")):
+        entries = lora_entries_by_tier[tier]
         if not entries:
             continue
 
-        previous_id = str(node_ids.get(unet_key, "")).strip()
-        if not previous_id or not isinstance(graph.get(previous_id), dict):
+        unet_id_value = node_ids.get(unet_key)
+        if not isinstance(unet_id_value, (str, int)) or isinstance(unet_id_value, bool):
+            raise ComfyUIError(
+                f"LoRA {tier.upper()} 체인의 시작 UNET ID가 올바르지 않습니다: "
+                f"node_ids.{unet_key}"
+            )
+        unet_id = str(unet_id_value).strip()
+        if not unet_id or not isinstance(graph.get(unet_id), dict):
             raise ComfyUIError(
                 f"LoRA {tier.upper()} 체인의 시작 UNET 노드를 찾지 못했습니다. "
                 f"node_ids.{unet_key} 설정을 확인하세요."
             )
 
+        previous_id = unet_id
         chain_ids: list[str] = []
         for index, entry in enumerate(entries):
             label = f"lora.{tier}[{index}]"
-            if not isinstance(entry, dict):
-                raise ComfyUIError(f"설정 '{label}'은 객체여야 합니다.")
-
             node_id = entry.get("node_id")
+
             if node_id is None or (isinstance(node_id, str) and not node_id.strip()):
-                while str(next_generated_id) in graph:
+                while (
+                    str(next_generated_id) in occupied_node_ids
+                    or str(next_generated_id) in reserved_node_ids
+                ):
                     next_generated_id += 1
                 node_key = str(next_generated_id)
                 next_generated_id += 1
-            elif isinstance(node_id, (str, int)) and not isinstance(node_id, bool):
-                node_key = str(node_id).strip()
-                if not node_key:
-                    raise ComfyUIError(f"설정 '{label}.node_id'는 비어 있을 수 없습니다.")
+                reserved_node_ids.add(node_key)
             else:
-                raise ComfyUIError(
-                    f"설정 '{label}.node_id'는 노드 ID 문자열 또는 정수여야 합니다."
-                )
-
-            if node_key in chain_ids:
-                raise ComfyUIError(f"설정 '{label}.node_id'가 같은 LoRA 목록에서 중복됩니다: {node_key}")
+                # Preserve arbitrary textual IDs exactly (apart from surrounding whitespace).
+                node_key = str(node_id).strip()
 
             name = entry.get("name")
             strength = entry.get("strength", 1.0)
@@ -538,13 +578,14 @@ def apply_settings(
                     "_meta": {"title": f"{tier.upper()} LoRA {index + 1}"},
                 }
                 graph[node_key] = node
+                occupied_node_ids.add(node_key)
                 print(f"LoRA 노드 자동 생성: {tier.upper()} 노드 {node_key}")
             elif not isinstance(node, dict):
                 raise ComfyUIError(f"워크플로 노드 {node_key}의 형식이 올바르지 않습니다.")
             elif node.get("class_type") != "LoraLoaderModelOnly":
                 raise ComfyUIError(
                     f"노드 {node_key}의 class_type이 LoraLoaderModelOnly가 아닙니다. "
-                    "자동 생성 노드 ID와 기존 노드 ID가 겹치지 않는지 확인하세요."
+                    "설정한 node_id가 다른 노드에서 사용 중인지 확인하세요."
                 )
 
             inputs = node.setdefault("inputs", {})
@@ -561,13 +602,11 @@ def apply_settings(
                 f"{name} / strength {strength}"
             )
 
-        # Redirect every existing downstream consumer of a configured LoRA node
-        # to the final node, excluding the nodes that form this chain.
+        # Route existing model consumers through the final LoRA node.
+        # This also works when the source workflow had no LoRA nodes at all.
         chain_id_set = set(chain_ids)
         chain_tail = chain_ids[-1]
-        # Also reroute direct UNET consumers, which is necessary when the
-        # workflow originally contains no LoRA node at all.
-        redirect_source_ids = chain_id_set | {str(node_ids[unet_key])}
+        redirect_source_ids = chain_id_set | {unet_id}
         for consumer_id, consumer in graph.items():
             if str(consumer_id) in chain_id_set or not isinstance(consumer, dict):
                 continue
