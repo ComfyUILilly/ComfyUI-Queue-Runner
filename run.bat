@@ -13,6 +13,7 @@ rem Make relative workflow arguments resolve from the project root.
 pushd "%PROJECT_DIR%" >nul
 if errorlevel 1 goto :project_dir_error
 
+:run
 "%PYTHON%" "%SCRIPT%" %*
 set "RUNNER_EXIT_CODE=%ERRORLEVEL%"
 popd
@@ -29,7 +30,7 @@ goto :pause_exit
 echo.
 echo Runner stopped by user.
 set "FINAL_EXIT_CODE=0"
-goto :pause_exit
+goto :run
 
 :success
 echo.
