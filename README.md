@@ -58,15 +58,60 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 | `resolution` | 메가픽셀, 해상도 단계, 업스케일 방식 | 98 |
 | `video` | 프레임 수와 FPS | 67, 60 |
 | `sampler` | Steps, 분할 단계, CFG, Sampler, Scheduler, Shift | 57, 58, 54, 55 |
-| `models` | High/Low UNET 모델 파일명 | 37, 56 |
-| `lora` | High/Low 여러 LoRA 파일명과 강도 | 설정 목록의 노드 ID |
+| `models` | High/Low UNET 모델 파일명 및 모델 순환 프로필 | 37, 56 |
+| `lora` | High/Low LoRA 파일명과 강도 (모델 프로필별 지정 가능) | 자동 생성 |
 | `output` | 저장 경로 접두사와 타임스탬프 사용 여부 | 61 |
 | `seed` | 매회 seed 무작위 변경 여부 | seed가 있는 모든 노드 |
 | `prompts` | Positive/Negative TXT 파일 경로 | 102, 7 |
 
-### 모델 파일 변경
+### 일정 횟수마다 모델 무작위 교체
 
-`models.high_unet_name`과 `models.low_unet_name`에 ComfyUI `models/unet` 폴더 기준 모델 파일명을 지정합니다. 하위 폴더를 사용하는 경우 `wan\모델파일명.safetensors`처럼 상대 경로를 적습니다. 두 값은 각각 High UNET(노드 37)과 Low UNET(노드 56)의 `unet_name` 입력에 적용됩니다.
+여러 모델을 등록해 일정 수의 **생성 성공**이 누적될 때마다 다음 모델을 무작위로 선택할 수 있습니다. WAN 2.2처럼 High/Low UNET을 한 쌍의 프로필로 등록하고, 프로필마다 반드시 적용할 LoRA 목록도 함께 지정합니다.
+
+```yaml
+models:
+  rotation:
+    every: 8
+    profiles:
+      - name: 'Model 1'
+        high_unet_name: 'wan\\Model1_HIGH.safetensors'
+        low_unet_name: 'wan\\Model1_LOW.safetensors'
+        lora:
+          high:
+            - name: 'wan\\Model1_Required_HIGH.safetensors'
+              strength: 1.0
+          low:
+            - name: 'wan\\Model1_Required_LOW.safetensors'
+              strength: 1.0
+
+      - name: 'Model 2'
+        high_unet_name: 'wan\\Model2_HIGH.safetensors'
+        low_unet_name: 'wan\\Model2_LOW.safetensors'
+        lora:
+          high:
+            - name: 'wan\\Model2_Required_HIGH.safetensors'
+              strength: 0.8
+          low:
+            - name: 'wan\\Model2_Required_LOW.safetensors'
+              strength: 0.8
+
+      - name: 'Model 3'
+        high_unet_name: 'wan\\Model3_HIGH.safetensors'
+        low_unet_name: 'wan\\Model3_LOW.safetensors'
+        lora:
+          high: []
+          low: []
+```
+
+- `every: 8`: 한 프로필로 생성 성공이 8회 확인되면 다음 프로필을 선택합니다.
+- 첫 프로필도 무작위로 선택합니다. 다음 프로필은 직전과 다른 프로필 중에서 무작위로 선택합니다(프로필이 하나뿐이면 그대로 유지).
+- 각 프로필의 `lora.high`와 `lora.low`는 해당 모델 전용입니다. 다른 프로필이나 전역 LoRA 설정이 섞이지 않습니다.
+- 특정 모델에 LoRA가 필요 없다면 두 목록을 빈 목록으로 설정합니다. 해당 UNET에 연결된 기존 LoRA 노드는 제거됩니다.
+- `models.high_unet_name`, `models.low_unet_name` 및 최상위 `lora` 설정은 순환 기능을 사용하지 않을 때 기본값으로 적용됩니다.
+- 현재 모델, 배치 내 성공 횟수, 진행 중인 Prompt ID는 설정 파일 옆의 `model_rotation_state.json`에 저장됩니다. 프로그램을 다시 실행해도 이어집니다. 프로필 구성이 바뀌면 새 순환으로 시작합니다.
+- 배치 횟수는 제출 수가 아니라 ComfyUI의 `/history/{prompt_id}`에서 성공 상태가 확인된 작업만 셉니다. 실패하거나 실행 기록을 확인할 수 없는 작업은 횟수에 포함하지 않고 같은 모델을 유지합니다.
+
+순환을 끄려면 `models.rotation` 항목을 제거하면 됩니다.
 
 ### 여러 개의 LoRA 설정
 
