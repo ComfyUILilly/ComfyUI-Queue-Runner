@@ -58,10 +58,15 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 | `resolution` | 메가픽셀, 해상도 단계, 업스케일 방식 | 98 |
 | `video` | 프레임 수와 FPS | 67, 60 |
 | `sampler` | Steps, 분할 단계, CFG, Sampler, Scheduler, Shift | 57, 58, 54, 55 |
+| `models` | High/Low UNET 모델 파일명 | 37, 56 |
 | `lora` | High/Low LoRA 강도 | 91, 92 |
 | `output` | 저장 경로 접두사와 타임스탬프 사용 여부 | 61 |
 | `seed` | 매회 seed 무작위 변경 여부 | seed가 있는 모든 노드 |
 | `prompts` | Positive/Negative TXT 파일 경로 | 102, 7 |
+
+### 모델 파일 변경
+
+`models.high_unet_name`과 `models.low_unet_name`에 ComfyUI `models/unet` 폴더 기준 모델 파일명을 지정합니다. 하위 폴더를 사용하는 경우 `wan\\모델파일명.safetensors`처럼 상대 경로를 적습니다. 두 값은 각각 High UNET(노드 37)과 Low UNET(노드 56)의 `unet_name` 입력에 적용됩니다.
 
 ### 두 단계 KSampler
 

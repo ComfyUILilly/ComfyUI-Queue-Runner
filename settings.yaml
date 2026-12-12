@@ -11,6 +11,8 @@ node_ids:
   sampler_second: '58'
   sampling_high: '54'
   sampling_low: '55'
+  unet_high: '37'
+  unet_low: '56'
   lora_high: '91'
   lora_low: '92'
   positive_prompt: '102'
@@ -38,6 +40,10 @@ sampler:
   sampler_name: euler
   scheduler: simple
   shift: 5
+
+models:
+  high_unet_name: 'wan\\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
+  low_unet_name: 'wan\\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
 
 lora:
   high_strength: 1.0

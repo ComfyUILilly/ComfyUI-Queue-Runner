@@ -364,6 +364,7 @@ def apply_settings(
     resolution_cfg = _section(settings, "resolution")
     video_cfg = _section(settings, "video")
     sampler_cfg = _section(settings, "sampler")
+    models_cfg = _section(settings, "models")
     lora_cfg = _section(settings, "lora")
     output_cfg = _section(settings, "output")
     seed_cfg = _section(settings, "seed")
@@ -465,6 +466,14 @@ def apply_settings(
             raise ComfyUIError("설정 'sampler.shift'은 0 이상의 유한한 숫자여야 합니다.")
         for node_key in ("sampling_high", "sampling_low"):
             _set_node_input(graph, node_ids, node_key, "shift", value, "sampler.shift")
+
+    # High/Low UNET model filenames.
+    for config_key, node_key in (("high_unet_name", "unet_high"), ("low_unet_name", "unet_low")):
+        if config_key in models_cfg:
+            value = models_cfg[config_key]
+            if not isinstance(value, str) or not value.strip():
+                raise ComfyUIError(f"설정 'models.{config_key}'는 비어 있지 않은 문자열이어야 합니다.")
+            _set_node_input(graph, node_ids, node_key, "unet_name", value, f"models.{config_key}")
 
     # High/Low model-only LoRA strengths.
     for config_key, node_key in (("high_strength", "lora_high"), ("low_strength", "lora_low")):
