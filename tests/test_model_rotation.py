@@ -12,6 +12,7 @@ from comfyui_queue_runner import (
     load_model_rotation_state,
     save_model_rotation_state,
     update_model_rotation_state,
+    append_filename_prefix_timestamp,
 )
 
 
@@ -55,6 +56,52 @@ def rotation_settings():
 
 
 class ModelRotationTests(unittest.TestCase):
+    def test_filename_prefix_appends_profile_name_before_timestamp(self):
+        payload = {
+            "prompt": {
+                "61": {"inputs": {"filename_prefix": "wan/output"}}
+            }
+        }
+
+        count = append_filename_prefix_timestamp(
+            payload, "20261212_125700", "Model 1"
+        )
+
+        self.assertEqual(count, 1)
+        self.assertEqual(
+            payload["prompt"]["61"]["inputs"]["filename_prefix"],
+            "wan/output-Model 1-20261212_125700",
+        )
+
+    def test_filename_prefix_keeps_profile_name_when_timestamp_is_disabled(self):
+        payload = {
+            "prompt": {
+                "61": {"inputs": {"filename_prefix": "wan/output"}}
+            }
+        }
+
+        count = append_filename_prefix_timestamp(payload, None, "Model 1")
+
+        self.assertEqual(count, 1)
+        self.assertEqual(
+            payload["prompt"]["61"]["inputs"]["filename_prefix"],
+            "wan/output-Model 1",
+        )
+
+    def test_filename_prefix_sanitizes_invalid_windows_characters_in_profile_name(self):
+        payload = {
+            "prompt": {
+                "61": {"inputs": {"filename_prefix": "output"}}
+            }
+        }
+
+        append_filename_prefix_timestamp(payload, "20261212_125700", "Model: 1")
+
+        self.assertEqual(
+            payload["prompt"]["61"]["inputs"]["filename_prefix"],
+            "output-Model_ 1-20261212_125700",
+        )
+
     def test_rotation_config_validates_three_profiles_and_batch_size(self):
         rotation = load_model_rotation_config(rotation_settings())
         self.assertEqual(rotation["every"], 8)
