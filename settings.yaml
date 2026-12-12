@@ -45,9 +45,9 @@ models:
   high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
   low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
 
-# Optional: remove this entire 'lora' section to use no configured LoRA nodes.
+# Optional: omit this entire 'lora' section (or use empty lists) to remove
+# existing LoraLoaderModelOnly nodes attached to the matching High/Low UNET.
 # node_id accepts text or numbers; omit it to generate an unused numeric ID.
-# An empty high/low list leaves that tier's model connections unchanged.
 lora:
   high:
     - node_id: '91'
