@@ -69,6 +69,14 @@ models:
   #       lora:
   #         high: []
   #         low: []
+  #     - name: 'Model 3'
+  #       high_unet_name: 'wan\\Model3_HIGH.safetensors'
+  #       low_unet_name: 'wan\\Model3_LOW.safetensors'
+  #       lora:
+  #         high:
+  #           - name: 'wan\\Model3_Required_HIGH.safetensors'
+  #             strength: 1.0
+  #         low: []
 
 output:
   filename_prefix: 'video/DaSiWa-nvfp4-SmoothXXXAnimation'
