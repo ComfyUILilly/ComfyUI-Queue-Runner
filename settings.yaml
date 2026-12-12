@@ -54,16 +54,15 @@ output:
 # Node IDs are generated automatically; users only configure model names and strengths.
 lora:
   high:
-      name: 'wan\\SmoothXXXAnimation_High.safetensors'
+    - name: 'wan\\SmoothXXXAnimation_High.safetensors'
       strength: 1.0
-      name: 'wan\\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+    - name: 'wan\\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
       strength: 1.0
   low:
-      name: 'wan\\SmoothXXXAnimation_Low.safetensors'
+    - name: 'wan\\SmoothXXXAnimation_Low.safetensors'
       strength: 1.0
-      name: 'wan\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+    - name: 'wan\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
       strength: 1.0
-
 
 seed:
   randomize: true
