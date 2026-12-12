@@ -42,8 +42,14 @@ sampler:
   shift: 5
 
 models:
-  high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
-  low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
+  # 500
+  high_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-high-nvfp4.safetensors'
+  low_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-low-nvfp4.safetensors'
+  # high_unet_name: 'wan\SmoothMix_I2V_High_v2.safetensors' #  4스탭 없음
+  # low_unet_name: 'wan\SmoothMix_I2V_Low_v2.safetensors' #  4스탭 없음
+output:
+  filename_prefix: 'video/Moe'
+  timestamp: true
 
 # Optional: omit this entire 'lora' section (or use empty lists) to remove
 # existing LoraLoaderModelOnly nodes attached to the matching High/Low UNET.
@@ -64,9 +70,6 @@ lora:
       name: 'wan\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
       strength: 1.0
 
-output:
-  filename_prefix: 'video/wan22'
-  timestamp: true
 
 seed:
   randomize: true
