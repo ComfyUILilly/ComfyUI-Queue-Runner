@@ -70,7 +70,7 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 
 ### 여러 개의 LoRA 설정
 
-`lora.high`와 `lora.low`에 각 단계에서 사용할 LoRA 노드를 목록으로 지정합니다. 각 항목은 `name`, `strength`, 선택 항목인 `node_id`로 구성됩니다. `node_id`는 숫자뿐 아니라 문자열 ID도 사용할 수 있습니다. 생략하면 사용하지 않는 숫자 ID를 자동 할당하고 `LoraLoaderModelOnly` 노드를 생성합니다. `lora` 섹션을 통째로 생략하거나 `lora: {}` 또는 `high: []`, `low: []`로 비워 두면 LoRA 노드를 생성하거나 기존 연결을 변경하지 않습니다. 설정에서 제외된 High/Low UNET의 기존 `LoraLoaderModelOnly` 노드는 API 제출 전에 제거하고, 연결된 모델 입력은 해당 UNET(또는 직전의 비-LoRA 모델 노드)로 되돌립니다. High만 비우면 High 체인만 제거하고 Low는 별도로 처리합니다. UNET과 연결되지 않은 독립적인 LoRA 노드는 건드리지 않습니다. 아래 예시는 High/Low 각각 두 개의 LoRA를 순서대로 연결하는 설정입니다.
+`lora.high`와 `lora.low`에 각 단계에서 사용할 LoRA 노드를 목록으로 지정합니다. 각 항목은 `name`, `strength`, 선택 항목인 `node_id`로 구성됩니다. `node_id`는 숫자뿐 아니라 문자열 ID도 사용할 수 있습니다. 생략하면 사용하지 않는 숫자 ID를 자동 할당하고 `LoraLoaderModelOnly` 노드를 생성합니다. `lora` 섹션을 생략하거나 `lora: {}`, `high: []`, `low: []`로 비우면 해당 단계의 기존 `LoraLoaderModelOnly` 노드를 API 제출 전에 제거합니다. 제거된 노드의 입력을 사용하던 후속 노드는 원래 UNET 또는 직전의 비-LoRA 모델 노드에 다시 연결합니다. High만 비우면 High 체인만 제거하고 Low는 별도로 처리합니다. 해당 UNET의 모델 연결 경로와 무관한 독립적인 LoRA 노드는 건드리지 않습니다. 아래 예시는 High/Low 각각 두 개의 LoRA를 순서대로 연결하는 설정입니다.
 
 ```yaml
 lora:
