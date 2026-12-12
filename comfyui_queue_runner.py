@@ -330,6 +330,97 @@ def _set_node_input(
     inputs[input_name] = value
 
 
+def _remove_lora_model_nodes_for_unet(
+    graph: dict[str, Any],
+    unet_node_id: str,
+    tier: str,
+) -> int:
+    """Remove model-only LoRA nodes reachable from a UNET through model links.
+
+    Every removed LoRA output is bypassed to the model that fed that LoRA,
+    preserving downstream model connections. Unrelated/disconnected LoRA nodes
+    are left alone.
+    """
+    if unet_node_id not in graph:
+        return 0
+
+    # Traverse model-input connections so this also finds LoRA nodes that are
+    # not immediately adjacent to the UNET (for example, after another model
+    # wrapper node).
+    predecessor_by_lora: dict[str, str] = {}
+    visited_sources = {unet_node_id}
+    pending_sources = [unet_node_id]
+
+    while pending_sources:
+        source_id = pending_sources.pop()
+        for candidate_id, candidate in list(graph.items()):
+            candidate_key = str(candidate_id)
+            if candidate_key in visited_sources or not isinstance(candidate, dict):
+                continue
+            inputs = candidate.get("inputs")
+            if not isinstance(inputs, dict):
+                continue
+
+            model_link = inputs.get("model")
+            if (
+                not isinstance(model_link, list)
+                or len(model_link) != 2
+                or str(model_link[0]) != source_id
+                or model_link[1] != 0
+            ):
+                continue
+
+            visited_sources.add(candidate_key)
+            pending_sources.append(candidate_key)
+            if candidate.get("class_type") == "LoraLoaderModelOnly":
+                predecessor_by_lora[candidate_key] = source_id
+
+    if not predecessor_by_lora:
+        return 0
+
+    removed_ids = set(predecessor_by_lora)
+
+    def bypass_removed_nodes(source_id: str) -> str:
+        seen: set[str] = set()
+        while source_id in predecessor_by_lora:
+            if source_id in seen:
+                raise ComfyUIError(
+                    f"{tier.upper()} LoRA 모델 연결에서 순환 참조가 발견되었습니다: {source_id}"
+                )
+            seen.add(source_id)
+            source_id = predecessor_by_lora[source_id]
+        return source_id
+
+    # Rewire all surviving consumers before deleting the LoRA nodes. If a
+    # consumer referenced the tail of a multi-LoRA chain, it now references
+    # the original upstream model (or the last non-LoRA model wrapper).
+    for consumer_id, consumer in list(graph.items()):
+        if str(consumer_id) in removed_ids or not isinstance(consumer, dict):
+            continue
+        inputs = consumer.get("inputs")
+        if not isinstance(inputs, dict):
+            continue
+        for input_name, connection in list(inputs.items()):
+            if (
+                isinstance(connection, list)
+                and len(connection) == 2
+                and str(connection[0]) in removed_ids
+            ):
+                inputs[input_name] = [
+                    bypass_removed_nodes(str(connection[0])),
+                    connection[1],
+                ]
+
+    for node_id in removed_ids:
+        graph.pop(node_id, None)
+
+    print(
+        f"기존 LoRA 제거: {tier.upper()} {len(removed_ids)}개 "
+        f"(원래 모델 연결로 복구)"
+    )
+    return len(removed_ids)
+
+
 def _read_prompt_file(project_root: Path, configured_path: Any, label: str) -> str:
     if not isinstance(configured_path, str) or not configured_path.strip():
         raise ComfyUIError(f"설정 '{label}'은 비어 있지 않은 파일 경로여야 합니다.")
@@ -524,20 +615,41 @@ def apply_settings(
     next_generated_id = max(numeric_node_ids, default=0) + 1
     reserved_node_ids = set(explicit_lora_ids)
 
-    # Build High/Low model-only LoRA chains. A node is generated when its
-    # configured ID is omitted or does not already exist in the API graph.
+    # Remove the previous LoRA chain for each tier first. This makes the
+    # settings authoritative: an omitted/empty tier means no configured LoRA.
+    # Legacy scalar strength settings keep their original pre-existing node.
+    unet_ids_by_tier: dict[str, str | None] = {}
+    for tier, unet_key, legacy_key in (
+        ("high", "unet_high", "high_strength"),
+        ("low", "unet_low", "low_strength"),
+    ):
+        unet_id_value = node_ids.get(unet_key)
+        unet_id = (
+            str(unet_id_value).strip()
+            if isinstance(unet_id_value, (str, int)) and not isinstance(unet_id_value, bool)
+            else None
+        )
+        unet_ids_by_tier[tier] = unet_id
+
+        if legacy_key in lora_cfg:
+            continue
+
+        if unet_id and isinstance(graph.get(unet_id), dict):
+            _remove_lora_model_nodes_for_unet(graph, unet_id, tier)
+        elif lora_entries_by_tier[tier]:
+            raise ComfyUIError(
+                f"LoRA {tier.upper()} 체인의 시작 UNET 노드를 찾지 못했습니다. "
+                f"node_ids.{unet_key} 설정을 확인하세요."
+            )
+
+    # Build the configured High/Low model-only LoRA chains on top of the
+    # cleaned model connections.
     for tier, unet_key in (("high", "unet_high"), ("low", "unet_low")):
         entries = lora_entries_by_tier[tier]
         if not entries:
             continue
 
-        unet_id_value = node_ids.get(unet_key)
-        if not isinstance(unet_id_value, (str, int)) or isinstance(unet_id_value, bool):
-            raise ComfyUIError(
-                f"LoRA {tier.upper()} 체인의 시작 UNET ID가 올바르지 않습니다: "
-                f"node_ids.{unet_key}"
-            )
-        unet_id = str(unet_id_value).strip()
+        unet_id = unet_ids_by_tier[tier]
         if not unet_id or not isinstance(graph.get(unet_id), dict):
             raise ComfyUIError(
                 f"LoRA {tier.upper()} 체인의 시작 UNET 노드를 찾지 못했습니다. "
