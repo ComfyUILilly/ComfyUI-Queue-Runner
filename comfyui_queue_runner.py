@@ -631,7 +631,7 @@ def apply_settings(
         )
         unet_ids_by_tier[tier] = unet_id
 
-        if legacy_key in lora_cfg:
+        if legacy_key in lora_cfg and not lora_entries_by_tier[tier]:
             continue
 
         if unet_id and isinstance(graph.get(unet_id), dict):
