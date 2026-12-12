@@ -66,7 +66,7 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 
 ### 모델 파일 변경
 
-`models.high_unet_name`과 `models.low_unet_name`에 ComfyUI `models/unet` 폴더 기준 모델 파일명을 지정합니다. 하위 폴더를 사용하는 경우 `wan\\모델파일명.safetensors`처럼 상대 경로를 적습니다. 두 값은 각각 High UNET(노드 37)과 Low UNET(노드 56)의 `unet_name` 입력에 적용됩니다.
+`models.high_unet_name`과 `models.low_unet_name`에 ComfyUI `models/unet` 폴더 기준 모델 파일명을 지정합니다. 하위 폴더를 사용하는 경우 `wan\모델파일명.safetensors`처럼 상대 경로를 적습니다. 두 값은 각각 High UNET(노드 37)과 Low UNET(노드 56)의 `unet_name` 입력에 적용됩니다.
 
 ### 두 단계 KSampler
 
