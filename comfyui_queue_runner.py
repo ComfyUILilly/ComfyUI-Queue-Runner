@@ -573,9 +573,8 @@ def apply_settings(
                 raise ComfyUIError(f"설정 'models.{config_key}'는 비어 있지 않은 문자열이어야 합니다.")
             _set_node_input(graph, node_ids, node_key, "unet_name", value, f"models.{config_key}")
 
-    # Validate and reserve explicit IDs across BOTH tiers before assigning any
-    # generated IDs. IDs are opaque strings; numeric-looking IDs are not required.
-    explicit_lora_ids: set[str] = set()
+    # LoRA entries are user-facing model settings only. Node IDs are generated
+    # internally; any legacy 'node_id' fields in older settings files are ignored.
     lora_entries_by_tier: dict[str, list[dict[str, Any]]] = {}
     for tier in ("high", "low"):
         entries = lora_cfg.get(tier)
@@ -583,37 +582,10 @@ def apply_settings(
             entries = []
         if not isinstance(entries, list):
             raise ComfyUIError(f"설정 'lora.{tier}'는 LoRA 항목 목록이어야 합니다.")
-        lora_entries_by_tier[tier] = entries
-
         for index, entry in enumerate(entries):
-            label = f"lora.{tier}[{index}]"
             if not isinstance(entry, dict):
-                raise ComfyUIError(f"설정 '{label}'은 객체여야 합니다.")
-            node_id = entry.get("node_id")
-            if node_id is None or (isinstance(node_id, str) and not node_id.strip()):
-                continue
-            if not isinstance(node_id, (str, int)) or isinstance(node_id, bool):
-                raise ComfyUIError(
-                    f"설정 '{label}.node_id'는 문자열 또는 정수여야 합니다."
-                )
-            node_key = str(node_id).strip()
-            if not node_key:
-                raise ComfyUIError(f"설정 '{label}.node_id'는 비어 있을 수 없습니다.")
-            if node_key in explicit_lora_ids:
-                raise ComfyUIError(
-                    f"LoRA node_id가 중복되었습니다: {node_key!r}. "
-                    "High/Low 목록 전체에서 서로 다른 ID를 사용하세요."
-                )
-            explicit_lora_ids.add(node_key)
-
-    occupied_node_ids = {str(key) for key in graph}
-    numeric_node_ids = [
-        int(node_id)
-        for node_id in occupied_node_ids
-        if node_id.isdecimal()
-    ]
-    next_generated_id = max(numeric_node_ids, default=0) + 1
-    reserved_node_ids = set(explicit_lora_ids)
+                raise ComfyUIError(f"설정 'lora.{tier}[{index}]'은 객체여야 합니다.")
+        lora_entries_by_tier[tier] = entries
 
     # Remove the previous LoRA chain for each tier first. This makes the
     # settings authoritative: an omitted/empty tier means no configured LoRA.
@@ -643,7 +615,15 @@ def apply_settings(
             )
 
     # Build the configured High/Low model-only LoRA chains on top of the
-    # cleaned model connections.
+    # cleaned model connections. Allocate fresh numeric IDs internally; users
+    # never need to know or specify ComfyUI node IDs.
+    occupied_node_ids = {str(key) for key in graph}
+    numeric_node_ids = [
+        int(node_id)
+        for node_id in occupied_node_ids
+        if node_id.isdecimal()
+    ]
+    next_generated_id = max(numeric_node_ids, default=0) + 1
     first_lora_node_ids: dict[str, str] = {}
     for tier, unet_key in (("high", "unet_high"), ("low", "unet_low")):
         entries = lora_entries_by_tier[tier]
@@ -661,20 +641,11 @@ def apply_settings(
         chain_ids: list[str] = []
         for index, entry in enumerate(entries):
             label = f"lora.{tier}[{index}]"
-            node_id = entry.get("node_id")
-
-            if node_id is None or (isinstance(node_id, str) and not node_id.strip()):
-                while (
-                    str(next_generated_id) in occupied_node_ids
-                    or str(next_generated_id) in reserved_node_ids
-                ):
-                    next_generated_id += 1
-                node_key = str(next_generated_id)
+            while str(next_generated_id) in occupied_node_ids:
                 next_generated_id += 1
-                reserved_node_ids.add(node_key)
-            else:
-                # Preserve arbitrary textual IDs exactly (apart from surrounding whitespace).
-                node_key = str(node_id).strip()
+            node_key = str(next_generated_id)
+            next_generated_id += 1
+            occupied_node_ids.add(node_key)
 
             name = entry.get("name")
             strength = entry.get("strength", 1.0)
@@ -697,8 +668,7 @@ def apply_settings(
                 raise ComfyUIError(f"워크플로 노드 {node_key}의 형식이 올바르지 않습니다.")
             elif node.get("class_type") != "LoraLoaderModelOnly":
                 raise ComfyUIError(
-                    f"노드 {node_key}의 class_type이 LoraLoaderModelOnly가 아닙니다. "
-                    "설정한 node_id가 다른 노드에서 사용 중인지 확인하세요."
+                    f"자동 생성한 LoRA 노드 ID {node_key}가 기존의 다른 노드와 충돌했습니다."
                 )
 
             inputs = node.setdefault("inputs", {})
