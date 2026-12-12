@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
 from datetime import datetime
 import math
@@ -14,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 DEFAULT_SERVER = "http://127.0.0.1:8188"
@@ -832,7 +835,260 @@ def append_filename_prefix_timestamp(payload: dict[str, Any], timestamp: str) ->
     return updated_count
 
 
-def submit_workflow(server_url: str, payload: dict[str, Any], cycle: int) -> None:
+def load_model_rotation_config(settings: dict[str, Any]) -> dict[str, Any] | None:
+    """Validate model rotation profiles and create a stable configuration signature."""
+    models_cfg = _section(settings, "models")
+    rotation = models_cfg.get("rotation")
+    if rotation is None:
+        return None
+    if not isinstance(rotation, dict):
+        raise ComfyUIError("settings.yaml의 'models.rotation'은 객체여야 합니다.")
+
+    every = _positive_number(rotation.get("every", 8), "models.rotation.every", integer=True)
+    profiles = rotation.get("profiles")
+    if not isinstance(profiles, list) or not profiles:
+        raise ComfyUIError("models.rotation.profiles에는 하나 이상의 모델 프로필이 필요합니다.")
+
+    validated_profiles: list[dict[str, Any]] = []
+    names: set[str] = set()
+    for index, raw_profile in enumerate(profiles):
+        label = f"models.rotation.profiles[{index}]"
+        if not isinstance(raw_profile, dict):
+            raise ComfyUIError(f"설정 '{label}'은 객체여야 합니다.")
+
+        name = raw_profile.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ComfyUIError(f"설정 '{label}.name'은 비어 있지 않은 문자열이어야 합니다.")
+        name = name.strip()
+        if name in names:
+            raise ComfyUIError(f"모델 프로필 이름이 중복되었습니다: {name}")
+        names.add(name)
+
+        profile: dict[str, Any] = {"name": name}
+        for key in ("high_unet_name", "low_unet_name"):
+            value = raw_profile.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ComfyUIError(
+                    f"설정 '{label}.{key}'는 비어 있지 않은 모델 파일명이 필요합니다."
+                )
+            profile[key] = value.strip()
+
+        profile_lora = raw_profile.get("lora")
+        if not isinstance(profile_lora, dict):
+            raise ComfyUIError(
+                f"설정 '{label}.lora'는 객체여야 합니다. "
+                "모델마다 사용할 LoRA를 lora.high/lora.low에 지정하세요."
+            )
+
+        normalized_lora: dict[str, list[dict[str, Any]]] = {}
+        for tier in ("high", "low"):
+            entries = profile_lora.get(tier, [])
+            if entries is None:
+                entries = []
+            if not isinstance(entries, list):
+                raise ComfyUIError(f"설정 '{label}.lora.{tier}'는 목록이어야 합니다.")
+
+            normalized_entries: list[dict[str, Any]] = []
+            for lora_index, entry in enumerate(entries):
+                lora_label = f"{label}.lora.{tier}[{lora_index}]"
+                if not isinstance(entry, dict):
+                    raise ComfyUIError(f"설정 '{lora_label}'은 객체여야 합니다.")
+                lora_name = entry.get("name")
+                strength = entry.get("strength", 1.0)
+                if not isinstance(lora_name, str) or not lora_name.strip():
+                    raise ComfyUIError(f"설정 '{lora_label}.name'은 파일명이 필요합니다.")
+                if (
+                    isinstance(strength, bool)
+                    or not isinstance(strength, (int, float))
+                    or not math.isfinite(strength)
+                ):
+                    raise ComfyUIError(f"설정 '{lora_label}.strength'는 유한한 숫자여야 합니다.")
+                normalized_entries.append({"name": lora_name.strip(), "strength": strength})
+            normalized_lora[tier] = normalized_entries
+
+        profile["lora"] = normalized_lora
+        validated_profiles.append(profile)
+
+    signature_payload = {"every": every, "profiles": validated_profiles}
+    signature = hashlib.sha256(
+        json.dumps(
+            signature_payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+    return {"every": every, "profiles": validated_profiles, "signature": signature}
+
+
+def apply_model_profile(
+    settings: dict[str, Any],
+    profile: dict[str, Any],
+) -> dict[str, Any]:
+    """Create a per-submission settings snapshot for one model and its required LoRAs."""
+    effective_settings = copy.deepcopy(settings)
+    models_cfg = effective_settings.setdefault("models", {})
+    if not isinstance(models_cfg, dict):
+        raise ComfyUIError("settings.yaml의 'models' 항목은 객체여야 합니다.")
+    models_cfg["high_unet_name"] = profile["high_unet_name"]
+    models_cfg["low_unet_name"] = profile["low_unet_name"]
+
+    # Replace the global LoRA lists as a pair so another profile's LoRAs
+    # cannot leak into this model.
+    effective_settings["lora"] = copy.deepcopy(profile["lora"])
+    return effective_settings
+
+
+def load_model_rotation_state(state_path: Path) -> dict[str, Any]:
+    """Read the persistent model-rotation state file, if it exists."""
+    if not state_path.is_file():
+        return {}
+    try:
+        with state_path.open("r", encoding="utf-8-sig") as file:
+            data = json.load(file)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"주의: 모델 순환 상태 파일을 읽지 못해 초기화합니다: {exc}")
+        return {}
+    if not isinstance(data, dict):
+        print("주의: 모델 순환 상태 파일 형식이 올바르지 않아 초기화합니다.")
+        return {}
+    return data
+
+
+def save_model_rotation_state(state_path: Path, state: dict[str, Any]) -> None:
+    """Atomically persist the selected profile, batch count, and pending prompt."""
+    temporary_path = state_path.with_name(state_path.name + ".tmp")
+    try:
+        with temporary_path.open("w", encoding="utf-8", newline="\n") as file:
+            json.dump(state, file, ensure_ascii=False, indent=2)
+            file.write("\n")
+        os.replace(temporary_path, state_path)
+    except OSError as exc:
+        try:
+            temporary_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise ComfyUIError(
+            f"모델 순환 상태 파일을 저장하지 못했습니다: {state_path}\n{exc}"
+        ) from exc
+
+
+def choose_next_model_profile(
+    profiles: list[dict[str, Any]],
+    previous_name: str | None,
+) -> dict[str, Any]:
+    """Choose randomly, avoiding the immediately preceding profile when possible."""
+    candidates = [profile for profile in profiles if profile["name"] != previous_name]
+    return secrets.choice(candidates or profiles)
+
+
+def prompt_finished_successfully(server_url: str, prompt_id: str) -> bool:
+    """Return True only when ComfyUI records this prompt as successful."""
+    history = api_request(server_url, f"/history/{quote(prompt_id, safe='')}")
+    if not isinstance(history, dict):
+        raise ComfyUIError(f"Prompt {prompt_id}의 history 응답 형식이 올바르지 않습니다.")
+
+    entry = history.get(prompt_id)
+    if not isinstance(entry, dict):
+        raise ComfyUIError(
+            f"Prompt {prompt_id}의 실행 기록을 찾을 수 없습니다. "
+            "ComfyUI 기록이 삭제되었거나 서버가 재시작되었을 수 있습니다."
+        )
+
+    status = entry.get("status")
+    if not isinstance(status, dict):
+        raise ComfyUIError(f"Prompt {prompt_id}의 실행 상태 정보가 없습니다.")
+
+    if status.get("status_str") == "success":
+        return True
+    if status.get("completed") is True:
+        return False
+    raise ComfyUIError(
+        f"Prompt {prompt_id}가 큐에서는 사라졌지만 완료 상태를 확인할 수 없습니다: "
+        f"{status.get('status_str')!r}"
+    )
+
+
+def update_model_rotation_state(
+    state: dict[str, Any],
+    rotation: dict[str, Any],
+    server_url: str,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Resolve the previous submission and select the profile for the next one."""
+    every = rotation["every"]
+    profiles = rotation["profiles"]
+    signature = rotation["signature"]
+    profile_names = {profile["name"] for profile in profiles}
+
+    same_configuration = state.get("config_signature") == signature
+    if not same_configuration:
+        if state.get("pending_prompt_id"):
+            print("모델 순환 설정이 변경되어 이전 작업은 새 순환 횟수에 포함하지 않습니다.")
+        state = {
+            "config_signature": signature,
+            "current_profile": None,
+            "completed_in_batch": 0,
+            "pending_prompt_id": None,
+        }
+    else:
+        completed = state.get("completed_in_batch", 0)
+        if (
+            isinstance(completed, bool)
+            or not isinstance(completed, int)
+            or completed < 0
+            or completed >= every
+        ):
+            completed = 0
+        state["completed_in_batch"] = completed
+
+        pending_prompt_id = state.get("pending_prompt_id")
+        if isinstance(pending_prompt_id, str) and pending_prompt_id:
+            try:
+                succeeded = prompt_finished_successfully(server_url, pending_prompt_id)
+            except ComfyUIError as exc:
+                succeeded = False
+                print(
+                    "주의: 이전 생성의 성공 여부를 확인하지 못했습니다. "
+                    f"횟수에 포함하지 않습니다.\n{exc}"
+                )
+
+            if succeeded:
+                state["completed_in_batch"] += 1
+                print(
+                    f"모델 배치 진행: {state['completed_in_batch']}/{every}개 "
+                    "(생성 성공 확인)"
+                )
+            else:
+                print(
+                    "이전 생성이 성공으로 확인되지 않아 배치 횟수를 올리지 않습니다. "
+                    "같은 모델로 다시 시도합니다."
+                )
+            state["pending_prompt_id"] = None
+            state["pending_profile"] = None
+
+    current_name = state.get("current_profile")
+    if current_name not in profile_names:
+        selected = choose_next_model_profile(profiles, None)
+        state["current_profile"] = selected["name"]
+        state["completed_in_batch"] = 0
+        print(f"모델 프로필 최초 선택: {selected['name']}")
+    else:
+        selected = next(profile for profile in profiles if profile["name"] == current_name)
+
+    if state["completed_in_batch"] >= every:
+        previous_name = selected["name"]
+        selected = choose_next_model_profile(profiles, previous_name)
+        state["current_profile"] = selected["name"]
+        state["completed_in_batch"] = 0
+        print(
+            f"모델 교체: {previous_name} -> {selected['name']} "
+            f"(이전 모델 {every}회 생성 완료)"
+        )
+
+    return state, selected
+
+
+def submit_workflow(server_url: str, payload: dict[str, Any], cycle: int) -> str:
     print(f"ComfyUI에 워크플로 제출 중... (반복 {cycle}회차)")
     result = api_request(server_url, "/prompt", method="POST", payload=payload)
 
@@ -860,10 +1116,14 @@ def submit_workflow(server_url: str, payload: dict[str, Any], cycle: int) -> Non
         print("주의: 서버가 노드 관련 경고/오류 정보를 반환했습니다:")
         print(json.dumps(node_errors, ensure_ascii=False, indent=2))
 
+    return str(prompt_id)
+
 
 def main() -> int:
     args = parse_args()
     cycle = 0
+    project_root = Path(__file__).resolve().parent
+    rotation_state_path = args.settings_path.with_name("model_rotation_state.json")
 
     try:
         if args.once:
@@ -876,15 +1136,32 @@ def main() -> int:
             if not args.once:
                 print(f"\n========== 반복 실행 {cycle}회차 ==========")
 
-            # Wait for both previously queued work and the previous submission
-            # to finish before preparing the next submission.
+            # Wait for the previous prompt to finish before updating the batch count.
             wait_until_queue_is_empty(args.server, args.poll_interval)
 
-            # Reload all editable inputs on every cycle.
             payload = load_workflow(args.workflow_path)
             settings = load_settings(args.settings_path)
+            rotation = load_model_rotation_config(settings)
+            active_settings = settings
+            selected_profile: dict[str, Any] | None = None
+            rotation_state: dict[str, Any] | None = None
+
+            if rotation is not None:
+                rotation_state = load_model_rotation_state(rotation_state_path)
+                rotation_state, selected_profile = update_model_rotation_state(
+                    rotation_state,
+                    rotation,
+                    args.server,
+                )
+                save_model_rotation_state(rotation_state_path, rotation_state)
+                active_settings = apply_model_profile(settings, selected_profile)
+                print(
+                    f"현재 모델: {selected_profile['name']} "
+                    f"({rotation_state['completed_in_batch']}/{rotation['every']}개 성공)"
+                )
+
             randomize_seeds, timestamp_enabled = apply_settings(
-                payload, settings, Path(__file__).resolve().parent
+                payload, active_settings, project_root
             )
 
             if randomize_seeds:
@@ -911,14 +1188,19 @@ def main() -> int:
             else:
                 print("파일명 타임스탬프: 설정에서 비활성화됨")
 
-            submit_workflow(args.server, payload, cycle)
+            prompt_id = submit_workflow(args.server, payload, cycle)
+
+            if rotation_state is not None and selected_profile is not None:
+                rotation_state["pending_prompt_id"] = prompt_id
+                rotation_state["pending_profile"] = selected_profile["name"]
+                save_model_rotation_state(rotation_state_path, rotation_state)
 
             if args.once:
                 return 0
 
             print(
-                "다음 작업이 끝나 큐가 비워지면 워크플로 파일을 다시 읽어 "
-                "자동으로 다음 작업을 제출합니다."
+                "다음 작업이 끝나면 ComfyUI의 실행 성공 여부를 확인하고, "
+                "필요하면 다음 모델 프로필로 교체합니다."
             )
     except KeyboardInterrupt:
         print("\n사용자가 반복 실행을 중지했습니다.")
