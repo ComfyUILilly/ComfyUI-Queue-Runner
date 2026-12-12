@@ -565,6 +565,9 @@ def apply_settings(
         # to the final node, excluding the nodes that form this chain.
         chain_id_set = set(chain_ids)
         chain_tail = chain_ids[-1]
+        # Also reroute direct UNET consumers, which is necessary when the
+        # workflow originally contains no LoRA node at all.
+        redirect_source_ids = chain_id_set | {str(node_ids[unet_key])}
         for consumer_id, consumer in graph.items():
             if str(consumer_id) in chain_id_set or not isinstance(consumer, dict):
                 continue
@@ -575,7 +578,7 @@ def apply_settings(
                 if (
                     isinstance(connection, list)
                     and len(connection) == 2
-                    and str(connection[0]) in chain_id_set
+                    and str(connection[0]) in redirect_source_ids
                 ):
                     inputs[input_name] = [chain_tail, connection[1]]
 
