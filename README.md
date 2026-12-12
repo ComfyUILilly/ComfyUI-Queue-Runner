@@ -162,7 +162,7 @@ Positive TXT 파일은 `settings.yaml`의 `prompts.positive_files` 순서대로 
 ## 매회 자동 적용 기능
 
 - **랜덤 Seed**: `seed.randomize: true`이면 모든 숫자형 `seed` 및 `*_seed` 입력을 새 64비트 난수로 변경합니다. 값은 콘솔에 출력합니다. 연결된 seed 입력은 변경하지 않습니다.
-- **파일명 타임스탬프**: `output.timestamp: true`이면 모든 `filename_prefix` 뒤에 `-yyyyMMdd_HHmmss`를 추가합니다.
+- **파일명 접두사**: 모델 순환을 사용하면 활성 프로필 이름을 각 `filename_prefix` 뒤에 `-Model 1` 형식으로 추가합니다. `output.timestamp: true`이면 그 뒤에 `-yyyyMMdd_HHmmss`를 붙입니다. 타임스탬프를 꺼도 모델 프로필 이름은 유지됩니다.
 - 원본 워크플로, 설정 파일, 프롬프트 TXT는 수정하지 않습니다.
 - 설정과 TXT는 큐가 비워진 뒤 매회 다시 읽으므로, 작업이 실행되는 동안 저장한 변경 사항은 다음 제출에 반영됩니다.
 
