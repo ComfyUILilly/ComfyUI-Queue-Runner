@@ -873,12 +873,13 @@ def load_model_rotation_config(settings: dict[str, Any]) -> dict[str, Any] | Non
                 )
             profile[key] = value.strip()
 
-        profile_lora = raw_profile.get("lora")
+        # A profile without a 'lora' section means no High/Low LoRAs.
+        # Missing individual tiers are also normalized to empty lists below.
+        profile_lora = raw_profile.get("lora", {})
+        if profile_lora is None:
+            profile_lora = {}
         if not isinstance(profile_lora, dict):
-            raise ComfyUIError(
-                f"설정 '{label}.lora'는 객체여야 합니다. "
-                "모델마다 사용할 LoRA를 lora.high/lora.low에 지정하세요."
-            )
+            raise ComfyUIError(f"설정 '{label}.lora'는 객체여야 합니다.")
 
         normalized_lora: dict[str, list[dict[str, Any]]] = {}
         for tier in ("high", "low"):
