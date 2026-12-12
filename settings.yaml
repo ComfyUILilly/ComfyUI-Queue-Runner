@@ -19,18 +19,18 @@ node_ids:
   negative_prompt: '7'
 
 input:
-  folder_path: 'D:\output up\good'
+  folder_path: 'D:\output g'
   search_subfolders: true
   n_images: 1
   sort: false
 
 resolution:
-  megapixels: 0.2
-  resolution_steps: 32
+  megapixels: 0.29
+  resolution_steps: 16
   upscale_method: nearest-exact
 
 video:
-  length: 81
+  length: 101 # 4n + 1
   fps: 10
 
 sampler:
@@ -50,7 +50,7 @@ lora:
   low_strength: 1.0
 
 output:
-  filename_prefix: 'video/ComfyUI'
+  filename_prefix: 'video/wan22'
   timestamp: true
 
 seed:
