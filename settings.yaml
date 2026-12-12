@@ -23,6 +23,7 @@ input:
   sort: false
 
 resolution:
+  # megapixels: 0.25 #  못올림. 기하급수 상승
   megapixels: 0.20 #  못올림. 기하급수 상승
   resolution_steps: 16
   upscale_method: nearest-exact
