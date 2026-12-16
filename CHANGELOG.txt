@@ -1,5 +1,10 @@
 ComfyUI Queue Runner - Changelog
 
+2026-12-16
+- Added per-model-profile sampler overrides for steps, split_step, CFG, sampler, scheduler, and shift.
+- Profile sampler values override matching global values; unspecified settings inherit global defaults.
+- Added validation and regression tests for profile-specific sampler settings.
+
 2026-12-11
 - Added settings.yaml for frequently changed workflow parameters.
 - Added external positive/negative prompt text files with ordered positive prompt sections.
