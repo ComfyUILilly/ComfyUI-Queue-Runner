@@ -57,7 +57,7 @@ run.bat --settings "D:\Profiles\wan_settings.yaml"
 | `input` | 입력 이미지 폴더, 하위 폴더, 이미지 수, 정렬 | 99 |
 | `resolution` | 메가픽셀, 해상도 단계, 업스케일 방식 | 98 |
 | `video` | 프레임 수와 FPS | 67, 60 |
-| `sampler` | Steps, 분할 단계, CFG, Sampler, Scheduler, Shift | 57, 58, 54, 55 |
+| `sampler` | 기본 sampler 설정 및 모델 프로필별 Steps, 분할 단계, CFG, Sampler, Scheduler, Shift 재정의 | 57, 58, 54, 55 |
 | `models` | High/Low UNET 모델 파일명 및 모델 순환 프로필 | 37, 56 |
 | `lora` | High/Low LoRA 파일명과 강도 (모델 프로필별 지정 가능) | 자동 생성 |
 | `output` | 저장 경로 접두사와 타임스탬프 사용 여부 | 61 |
@@ -76,6 +76,13 @@ models:
       - name: 'Model 1'
         high_unet_name: 'wan\\Model1_HIGH.safetensors'
         low_unet_name: 'wan\\Model1_LOW.safetensors'
+        sampler:
+          steps: 8
+          split_step: 2
+          cfg: 2.0
+          sampler_name: euler
+          scheduler: simple
+          shift: 5
         lora:
           high:
             - name: 'wan\\Model1_Required_HIGH.safetensors'
@@ -104,6 +111,7 @@ models:
 - `every: 8`: 한 프로필로 생성 성공이 8회 확인되면 다음 프로필을 선택합니다.
 - 첫 프로필도 무작위로 선택합니다. 다음 프로필은 직전과 다른 프로필 중에서 무작위로 선택합니다(프로필이 하나뿐이면 그대로 유지).
 - 각 프로필의 `lora.high`와 `lora.low`는 해당 모델 전용입니다. 다른 프로필이나 전역 LoRA 설정이 섞이지 않습니다.
+- 각 프로필에 `sampler`를 지정하면 해당 프로필이 선택된 동안만 적용됩니다. `steps`, `split_step`, `cfg`, `sampler_name`, `scheduler`, `shift`를 프로필마다 다르게 설정할 수 있습니다. 지정하지 않은 항목은 최상위 `sampler` 값을 상속합니다. `split_step`은 최종 `steps`보다 작아야 합니다.
 - 특정 모델에 LoRA가 필요 없다면 프로필에서 `lora` 항목 자체를 생략하면 됩니다. High/Low 모두 빈 목록으로 처리됩니다. 한쪽만 제외하려면 `lora.high: []` 또는 `lora.low: []`처럼 해당 목록을 비우면 됩니다. 제외된 단계에 기존 `LoraLoaderModelOnly` 노드가 있으면 제거하고 원래 모델 연결을 복구합니다.
 - `models.high_unet_name`, `models.low_unet_name` 및 최상위 `lora` 설정은 순환 기능을 사용하지 않을 때 기본값으로 적용됩니다.
 - 현재 모델, 배치 내 성공 횟수, 진행 중인 Prompt ID는 설정 파일 옆의 `model_rotation_state.json`에 저장됩니다. 이 상태 파일은 실행 중 자동 생성되며 Git 저장소에는 올라가지 않습니다. 프로그램을 다시 실행해도 이어집니다. 프로필 구성이 바뀌면 새 순환으로 시작합니다.

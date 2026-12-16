@@ -18,6 +18,14 @@ from comfyui_queue_runner import (
 
 def rotation_settings():
     return {
+        "sampler": {
+            "steps": 4,
+            "split_step": 2,
+            "cfg": 1.0,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "shift": 3,
+        },
         "models": {
             "high_unet_name": "default_high.safetensors",
             "low_unet_name": "default_low.safetensors",
@@ -28,6 +36,14 @@ def rotation_settings():
                         "name": "Model 1",
                         "high_unet_name": "m1_high.safetensors",
                         "low_unet_name": "m1_low.safetensors",
+                        "sampler": {
+                            "steps": 8,
+                            "split_step": 2,
+                            "cfg": 2.0,
+                            "sampler_name": "euler",
+                            "scheduler": "simple",
+                            "shift": 5,
+                        },
                         "lora": {
                             "high": [{"name": "m1_high_lora.safetensors", "strength": 1.0}],
                             "low": [{"name": "m1_low_lora.safetensors", "strength": 0.9}],
@@ -144,6 +160,49 @@ class ModelRotationTests(unittest.TestCase):
         self.assertNotIn("global_lora.safetensors", str(active["lora"]))
         self.assertEqual(settings["models"]["high_unet_name"], "default_high.safetensors")
         self.assertIn("global_lora.safetensors", str(settings["lora"]))
+
+    def test_profile_sampler_overrides_global_values_without_mutating_settings(self):
+        settings = rotation_settings()
+        rotation = load_model_rotation_config(settings)
+        profile = rotation["profiles"][0]
+
+        self.assertEqual(
+            profile["sampler"],
+            {
+                "steps": 8,
+                "split_step": 2,
+                "cfg": 2.0,
+                "sampler_name": "euler",
+                "scheduler": "simple",
+                "shift": 5,
+            },
+        )
+
+        active = apply_model_profile(settings, profile)
+        self.assertEqual(active["sampler"]["steps"], 8)
+        self.assertEqual(active["sampler"]["split_step"], 2)
+        self.assertEqual(active["sampler"]["cfg"], 2.0)
+        self.assertEqual(active["sampler"]["shift"], 5)
+        self.assertEqual(settings["sampler"]["steps"], 4)
+        self.assertEqual(settings["sampler"]["cfg"], 1.0)
+
+    def test_profile_without_sampler_inherits_global_settings(self):
+        settings = rotation_settings()
+        rotation = load_model_rotation_config(settings)
+        profile = rotation["profiles"][1]
+
+        self.assertEqual(profile["sampler"], {})
+        active = apply_model_profile(settings, profile)
+        self.assertEqual(active["sampler"], settings["sampler"])
+
+    def test_profile_sampler_rejects_split_step_at_or_above_steps(self):
+        settings = rotation_settings()
+        settings["models"]["rotation"]["profiles"][0]["sampler"] = {
+            "steps": 8,
+            "split_step": 8,
+        }
+        with self.assertRaises(ComfyUIError):
+            load_model_rotation_config(settings)
 
     def test_state_is_saved_and_loaded(self):
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -855,9 +855,79 @@ def append_filename_prefix_timestamp(
     return updated_count
 
 
+def _normalize_profile_sampler(
+    raw_sampler: Any,
+    default_sampler: dict[str, Any],
+    label: str,
+) -> dict[str, Any]:
+    """Validate one profile's sampler overrides against global sampler defaults."""
+    if raw_sampler is None:
+        raw_sampler = {}
+    if not isinstance(raw_sampler, dict):
+        raise ComfyUIError(f"설정 '{label}.sampler'는 객체여야 합니다.")
+
+    allowed_keys = {"steps", "split_step", "cfg", "sampler_name", "scheduler", "shift"}
+    unknown_keys = set(raw_sampler) - allowed_keys
+    if unknown_keys:
+        unknown = ", ".join(sorted(str(key) for key in unknown_keys))
+        raise ComfyUIError(
+            f"설정 '{label}.sampler'에 알 수 없는 항목이 있습니다: {unknown}"
+        )
+
+    effective = {**default_sampler, **raw_sampler}
+
+    steps = effective.get("steps")
+    if steps is not None:
+        steps = _positive_number(steps, f"{label}.sampler.steps", integer=True)
+
+    split_step = effective.get("split_step")
+    if split_step is not None:
+        if isinstance(split_step, bool) or not isinstance(split_step, int):
+            raise ComfyUIError(f"설정 '{label}.sampler.split_step'은 정수여야 합니다.")
+        if split_step < 0:
+            raise ComfyUIError(f"설정 '{label}.sampler.split_step'은 0 이상이어야 합니다.")
+        if steps is None:
+            raise ComfyUIError(
+                f"설정 '{label}.sampler.split_step'을 사용하려면 sampler.steps가 필요합니다."
+            )
+        if split_step >= steps:
+            raise ComfyUIError(
+                f"설정 '{label}.sampler.split_step'은 sampler.steps보다 작아야 합니다."
+            )
+
+    cfg = effective.get("cfg")
+    if cfg is not None and (
+        isinstance(cfg, bool)
+        or not isinstance(cfg, (int, float))
+        or not math.isfinite(cfg)
+    ):
+        raise ComfyUIError(f"설정 '{label}.sampler.cfg'는 유한한 숫자여야 합니다.")
+
+    for key in ("sampler_name", "scheduler"):
+        value = effective.get(key)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise ComfyUIError(
+                f"설정 '{label}.sampler.{key}'은 비어 있지 않은 문자열이어야 합니다."
+            )
+
+    shift = effective.get("shift")
+    if shift is not None and (
+        isinstance(shift, bool)
+        or not isinstance(shift, (int, float))
+        or not math.isfinite(shift)
+        or shift < 0
+    ):
+        raise ComfyUIError(
+            f"설정 '{label}.sampler.shift'은 0 이상의 유한한 숫자여야 합니다."
+        )
+
+    return copy.deepcopy(raw_sampler)
+
+
 def load_model_rotation_config(settings: dict[str, Any]) -> dict[str, Any] | None:
     """Validate model rotation profiles and create a stable configuration signature."""
     models_cfg = _section(settings, "models")
+    default_sampler = _section(settings, "sampler")
     rotation = models_cfg.get("rotation")
     if rotation is None:
         return None
@@ -928,6 +998,14 @@ def load_model_rotation_config(settings: dict[str, Any]) -> dict[str, Any] | Non
             normalized_lora[tier] = normalized_entries
 
         profile["lora"] = normalized_lora
+
+        # Profile values override only the matching global sampler settings.
+        # Unspecified fields inherit the regular top-level sampler section.
+        profile["sampler"] = _normalize_profile_sampler(
+            raw_profile.get("sampler", {}),
+            default_sampler,
+            label,
+        )
         validated_profiles.append(profile)
 
     signature_payload = {"every": every, "profiles": validated_profiles}
@@ -957,6 +1035,16 @@ def apply_model_profile(
     # Replace the global LoRA lists as a pair so another profile's LoRAs
     # cannot leak into this model.
     effective_settings["lora"] = copy.deepcopy(profile["lora"])
+
+    profile_sampler = profile.get("sampler", {})
+    if profile_sampler:
+        sampler_cfg = effective_settings.setdefault("sampler", {})
+        if not isinstance(sampler_cfg, dict):
+            raise ComfyUIError("settings.yaml의 'sampler' 항목은 객체여야 합니다.")
+        effective_settings["sampler"] = {
+            **sampler_cfg,
+            **copy.deepcopy(profile_sampler),
+        }
     return effective_settings
 
 
