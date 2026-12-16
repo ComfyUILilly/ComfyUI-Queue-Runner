@@ -50,13 +50,13 @@ models:
       - name: 'SmoothMix-fp8' #
         high_unet_name: 'wan\SmoothMix_I2V_High_v2.safetensors'
         low_unet_name: 'wan\SmoothMix_I2V_Low_v2.safetensors'
-          sampler:
-            steps: 8
-            split_step: 2
-            cfg: 2.0
-            sampler_name: euler
-            scheduler: simple
-            shift: 5
+        sampler:
+          steps: 8
+          split_step: 2
+          cfg: 2.0
+          sampler_name: euler
+          scheduler: simple
+          shift: 5
         
         lora:
           high:
@@ -68,57 +68,57 @@ models:
       - name: 'DaSiWa-fp8' # 
         high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_fp8.safetensors'
         low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_fp8.safetensors'
-          sampler:
-            steps: 8
-            split_step: 2
-            cfg: 2.0
-            sampler_name: euler
-            scheduler: simple
-            shift: 5
+        sampler:
+          steps: 8
+          split_step: 2
+          cfg: 2.0
+          sampler_name: euler
+          scheduler: simple
+          shift: 5
         
       - name: 'DaSiWa-nvfp4' #
         high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
         low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
-          sampler:
-            steps: 8
-            split_step: 2
-            cfg: 2.0
-            sampler_name: euler
-            scheduler: simple
-            shift: 5
+        sampler:
+          steps: 8
+          split_step: 2
+          cfg: 2.0
+          sampler_name: euler
+          scheduler: simple
+          shift: 5
         
       - name: 'fp8' # ??
         high_unet_name: 'wan\wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors'
         low_unet_name: 'wan\wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors'
-          sampler:
-            steps: 8
-            split_step: 2
-            cfg: 2.0
-            sampler_name: euler
-            scheduler: simple
-            shift: 5
+        sampler:
+          steps: 8
+          split_step: 2
+          cfg: 2.0
+          sampler_name: euler
+          scheduler: simple
+          shift: 5
         
       - name: 'NSFW-fp8' # 
         high_unet_name: 'wan\Wan2.2_Remix_NSFW_i2v_14b_high_lighting_fp8_e4m3fn_v3.0.safetensors'
         low_unet_name: 'wan\Wan2.2_Remix_NSFW_i2v_14b_low_lighting_fp8_e4m3fn_v3.0.safetensors'
-          sampler:
-            steps: 8
-            split_step: 2
-            cfg: 2.0
-            sampler_name: euler
-            scheduler: simple
-            shift: 5
+        sampler:
+          steps: 8
+          split_step: 2
+          cfg: 2.0
+          sampler_name: euler
+          scheduler: simple
+          shift: 5
         
       - name: 'Moe-nvfp4' #
         high_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-high-nvfp4.safetensors'
         low_unet_name: 'wan\Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-low-nvfp4.safetensors'
-          sampler:
-            steps: 8
-            split_step: 2
-            cfg: 2.0
-            sampler_name: euler
-            scheduler: simple
-            shift: 5
+        sampler:
+          steps: 8
+          split_step: 2
+          cfg: 2.0
+          sampler_name: euler
+          scheduler: simple
+          shift: 5
         
  
 
