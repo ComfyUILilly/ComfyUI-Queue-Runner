@@ -64,9 +64,26 @@ models:
           # low:
             # - name: 'wan\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
               # strength: 1.0 
-      - name: 'DaSiWa-fp8' # + -
-        high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_fp8.safetensors'
-        low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_fp8.safetensors'
+      # - name: 'DaSiWa-fp8' # + - ++
+        # high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_fp8.safetensors'
+        # low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_fp8.safetensors'
+        # lora:
+          # high:
+            # - name: 'wan\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+              # strength: 1.0
+          # low:
+            # - name: 'wan\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+              # strength: 1.0 
+        # sampler:
+          # steps: 8
+          # split_step: 2
+          # cfg: 1.0
+          # sampler_name: euler
+          # scheduler: simple
+          # shift: 5
+      - name: 'DaSiWa-nvfp4' # ? =
+        high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
+        low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
         lora:
           high:
             - name: 'wan\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
@@ -75,40 +92,30 @@ models:
             - name: 'wan\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
               strength: 1.0 
         sampler:
-          steps: 4
-          split_step: 2
-          cfg: 1.0
-          sampler_name: euler
-          scheduler: simple
-          shift: 5
-      - name: 'DaSiWa-nvfp4' # ?
-        high_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_HIGH_nvfp4_mixed.safetensors'
-        low_unet_name: 'wan\DaSiWa_Wan22_I2V_14B_SnatchKiss_v11_LOW_nvfp4_mixed.safetensors'
-        sampler:
           steps: 8
           split_step: 2
-          cfg: 2.0
+          cfg: 1.0
           sampler_name: euler
           scheduler: simple
           shift: 5
         
-      - name: 'fp8' # ??
-        high_unet_name: 'wan\wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors'
-        low_unet_name: 'wan\wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors'
-        lora:
-          high:
-            - name: 'wan\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
-              strength: 1.0
-          low:
-            - name: 'wan\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
-              strength: 1.0 
-        sampler:
-          steps: 4
-          split_step: 2
-          cfg: 1.0
-          sampler_name: euler
-          scheduler: simple
-          shift: 5
+      # - name: 'fp8' # ?? -
+        # high_unet_name: 'wan\wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors'
+        # low_unet_name: 'wan\wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors'
+        # lora:
+          # high:
+            # - name: 'wan\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+              # strength: 1.0
+          # low:
+            # - name: 'wan\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors'
+              # strength: 1.0 
+        # sampler:
+          # steps: 4
+          # split_step: 2
+          # cfg: 1.0
+          # sampler_name: euler
+          # scheduler: simple
+          # shift: 5
       # - name: 'NSFW-fp8' # --
         # high_unet_name: 'wan\Wan2.2_Remix_NSFW_i2v_14b_high_lighting_fp8_e4m3fn_v3.0.safetensors'
         # low_unet_name: 'wan\Wan2.2_Remix_NSFW_i2v_14b_low_lighting_fp8_e4m3fn_v3.0.safetensors'
